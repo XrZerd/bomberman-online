@@ -25,6 +25,17 @@ Abra o endereço mostrado no terminal (por padrão `http://localhost:5173`).
 
 ### Jogar online
 
+Há dois jeitos de criar uma sala, no menu **Jogar Online**:
+
+- **Hospedar sala** — o seu navegador vira o servidor da partida. Não precisa rodar nada além
+  do cliente: os amigos se conectam direto ao seu PC por WebRTC (PeerJS), usando o código de
+  4 letras. Para jogar pela internet, eles só precisam abrir a mesma página do jogo
+  (ex.: o build publicado em um site estático) e digitar o código. Limitações: mantenha a aba
+  aberta (recarregar encerra a sala); redes com NAT muito restritivo (algumas operadoras móveis,
+  CGNAT) podem impedir a conexão direta, já que não há servidor TURN.
+- **Sala no servidor** — usa o servidor Node dedicado, descrito abaixo. Melhor quando a
+  conexão direta falha ou quando ninguém quer depender do PC de um jogador.
+
 Em outro terminal, suba o servidor de jogo (porta 3001):
 
 ```powershell
