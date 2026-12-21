@@ -30,7 +30,11 @@
 | Luva | pegar e arremessar bombas (passam por cima de blocos) |
 | Bomba-perfurante | explosão atravessa blocos destrutíveis |
 | Bomba-controle | detonação manual |
-| Caveira | doença aleatória temporária (lento, rápido, inverte controles, solta bombas sem parar…) |
+| Caveira | doença aleatória por 12 s: lento, veloz, controles invertidos, bombas automáticas, sem bombas, pavio curto |
+| Colete | imunidade a explosões por 10 s |
+
+Itens ficam escondidos em quantidade fixa por arena (ver `src/shared/stages.ts`). Remote e Perfurante são exclusivos entre si.
+Valores padrão (configuráveis em `src/shared/config.ts`): 1 bomba, alcance 2, pavio 2,5 s, limites 8 bombas / alcance 8 / 6 níveis de velocidade.
 | Ovo | concede um animal-montaria |
 
 ## Animais / montarias (originais, inspirados em SB3–5)

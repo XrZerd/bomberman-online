@@ -8,15 +8,16 @@
 | **Node.js** | Runtime do servidor de jogo autoritativo: simulação em tick fixo, salas, validação de entradas. |
 | **Socket.IO** | Transporte em tempo real cliente↔servidor: salas, eventos de lobby, envio de inputs e snapshots de estado, detecção de desconexão/reconexão. |
 
-## Estrutura planejada (monorepo, npm workspaces)
+## Estrutura atual
 ```
-packages/
-  shared/   # regras puras e determinísticas: grade, bombas, explosões, itens, montarias, tipos de rede
-  client/   # Phaser + Vite (cenas, UI, render, input, cliente de rede)
-  server/   # Node + Socket.IO (salas, loop de simulação, autoridade)
+src/shared/   # regras puras e determinísticas: grade, bombas, explosões, itens, IA, tipos
+src/client/   # Phaser + Vite (cenas, UI, render, input, áudio, arte procedural)
+src/server/   # (Etapa 2) Node + Socket.IO, reutilizando src/shared
+tests/        # Vitest
 ```
-- `shared` não depende de Phaser nem de Socket.IO — permite rodar a mesma simulação no singleplayer (local) e no servidor.
-- Testes: Vitest (a confirmar na primeira etapa de implementação) para a lógica de `shared`.
+- Decisão: um único pacote npm em vez de workspaces (menos configuração). `shared` não depende
+  de Phaser nem de Socket.IO, então o servidor poderá importá-lo diretamente.
+- Testes: Vitest, cobrindo a lógica de `src/shared`.
 
 ## Princípios
 - Sem dependências desnecessárias.

@@ -58,11 +58,16 @@ Obs.: as capturas estão esticadas (cerca de 800×603 a partir de 256×224), ent
 ### Paleta observada (aproximada)
 Verde do piso #1E5A32 · cinza dos blocos #8A8A8A/#5C5C5C · laranja do HUD #F8B030 · laranja do texto #F89020 · azul do texto #30A8F8 · lousa verde #3C7840.
 
+### Capturas adicionais (recebidas depois)
+- `death-animation.png`: na morte, o personagem fica com expressão atordoada antes de sumir. No nosso jogo: quadro "atordoado", deformação, giro e fumaça.
+- `fire-powerup.png`, `glove-powerup.png`, `kick-powerup.png`, `speed-powerup.png`: ícones sobre um fundo azul com moldura vermelha. Nossos itens usam a mesma ideia de leitura (moldura vermelha, fundo escuro, ícone com contorno), com desenhos próprios.
+
 ## Super Bomberman 3 (SNES, 1995) — complementar
 Fontes: [Giant Bomb](https://www.giantbomb.com/games/3030-7190/), [Hardcore Gaming 101](https://www.hardcoregaming101.net/super-bomberman-3/), [StrategyWiki](https://strategywiki.org/wiki/Super_Bomberman_3/Controls), [TCRF](https://tcrf.net/Super_Bomberman_3)
 - Introduz montarias tipo canguru vindas de ovos; ao ser atingido, perde-se a montaria (com breve invencibilidade) em vez de morrer.
 - Cada cor tem uma habilidade (soco em bombas, empurrar blocos, investida, bombas em linha, salto). **Fontes divergem** sobre qual cor faz o quê.
 - Primeiro da série com 5 jogadores.
+- Capturas recebidas: `montaria-amarela(-frente).png` e `montaria-verde(-frente).png`. O personagem monta nas costas de um canguru com pés grandes, rabo e orelhas longas. A cor diferencia o animal e a habilidade.
 
 ## Super Bomberman 4 e 5 — complementares
 - **Ainda não pesquisados com fontes confiáveis.** Pendente: animais disponíveis e habilidades.

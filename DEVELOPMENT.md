@@ -1,0 +1,57 @@
+# Registro de desenvolvimento
+
+## Concluído — Etapa 1 (singleplayer jogável)
+
+- Projeto TypeScript + Phaser 3 + Vite + Vitest configurado.
+- **Simulação compartilhada** (`src/shared`), determinística, em passo fixo de 60 Hz:
+  - arena 15×13 com bordas, pilares e blocos destrutíveis; gerador simétrico (quadrante espelhado);
+  - movimento em grade com correção de quina;
+  - bombas com pavio, limite por jogador, passagem pela própria bomba recém-colocada;
+  - explosões em cruz interrompidas por paredes, quebra do primeiro bloco, reação em cadeia;
+  - itens escondidos em quantidade fixa por arena: Bomb Up, Fire Up, Fogo Máximo, Speed Up, Chute,
+    Luva, Controle Remoto, Line Bomb, Bomba Perfurante, Colete (imunidade temporária) e Caveira
+    (doenças: lento, veloz, controles invertidos, bombas automáticas, sem bombas, pavio curto);
+  - chamas destroem itens expostos;
+  - blocos de pressão em espiral no final do tempo; empate quando o tempo acaba;
+  - fim de round com vencedor/empate.
+- **Bots** com mapa de perigo (considera cadeias), busca em largura com tempo de chegada,
+  fuga, coleta de itens, quebra de blocos, ataque, detonação remota e 5 níveis.
+- **Cliente:** tela-título animada, partida solo (adversários, nível, vitórias, tempo), seleção
+  de personagem (6 cores), seleção de arena (3 cenários: Praça Clássica, Lago Congelado,
+  Jardim Florido), HUD, barra de atributos, pausa (continuar/reiniciar/menu), placar entre rounds,
+  resultado final com revanche, opções (volume e redefinição de teclas), créditos.
+- Arte, fonte bitmap (com acentos), efeitos e músicas originais gerados em código.
+- 26 testes automatizados (movimento, colisão, explosões, blocos, cadeia, limites, itens,
+  arenas, fim de round, IA).
+
+## Em desenvolvimento / próximas tarefas
+
+1. **Etapa 2 — Multiplayer:** servidor Node + Socket.IO autoritativo usando `src/shared`,
+   salas com código, lobby com prontos, snapshots, predição/interpolação, desconexões.
+   A tela "Jogar Online" hoje apenas informa que o modo está em construção.
+2. **Etapa 3 — Montarias:** referências de SB3 recebidas (canguru verde e amarelo). Falta
+   pesquisar SB4/SB5 e implementar ovos, montar/desmontar e habilidades distintas.
+3. **Etapa 4 — Polimento:** regras especiais por cenário (gelo escorregadio, etc.), mais arenas,
+   transmissão de doenças por contato, mais animações, gamepad.
+
+## Problemas conhecidos
+
+- Bots ainda podem se prender entre a própria bomba e uma bomba inimiga em corredores estreitos.
+- Itens chutados param antes de itens no chão (simplificação).
+- Não há suporte a gamepad nem a dois jogadores no mesmo teclado.
+- Em abas em segundo plano o navegador reduz a taxa de quadros; o jogo limita o passo
+  acumulado a 0,1 s para não "saltar".
+
+## Decisões arquiteturais
+
+- **Um pacote único** com pastas `shared/` e `client/` em vez de workspaces npm: menos
+  configuração agora; `shared` não importa Phaser, então poderá ser usado pelo servidor
+  (`src/server/`) na Etapa 2 sem mudanças.
+- **Simulação por entradas:** `step(state, inputs)` recebe só intenções (direção, bomba, ação).
+  Bots e jogadores usam a mesma interface, o que vale também para o servidor.
+- **Estado serializável:** apenas arrays e objetos simples (sem `Set`/`Map`), pronto para snapshots.
+- **RNG no estado** (mulberry32) para partidas reproduzíveis.
+- **Arte procedural:** todos os sprites são desenhados com uma pequena API de pixels
+  (`art/pixel.ts`), garantindo originalidade e facilidade de variar paletas.
+- Itens escondidos em **quantidade fixa por arena** (em vez de sorteio a cada bloco), o que deixa
+  as partidas mais equilibradas.
