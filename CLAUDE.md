@@ -234,3 +234,4 @@ técnicas, visuais e funcionais do projeto.
 
 Mantenha a documentação atualizada quando houver mudanças
 importantes na arquitetura ou nas mecânicas.
+Registro de desenvolvimento: DEVELOPMENT.md (a criar na primeira etapa de implementação).
