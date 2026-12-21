@@ -1,0 +1,84 @@
+import Phaser from 'phaser';
+import type { ItemType, StageTheme } from '../../shared';
+import { BOMBERS, bomberSheet, headIcon, shadowPx } from './characters';
+import { glyph, registerFonts } from './font';
+import { bombFrames, BombKind, flameFrame, itemFrames, puffFrames } from './objects';
+import { addFrames, addImage, Px } from './pixel';
+import { boardPx, cityPx, cloudPx, concretePx, hudBarPx, hudBoxPx, logoPx, skyPx, statusBarPx } from './scenery';
+import { buildTheme } from './tiles';
+
+export const ITEM_TYPES: ItemType[] = ['bombUp', 'fireUp', 'fullFire', 'speedUp', 'kick', 'glove', 'remote', 'lineBomb', 'pierce', 'vest', 'skull'];
+export const THEMES: StageTheme[] = ['classic', 'ice', 'garden'];
+export const FLAME_FRAMES = 5;
+
+export function flameFrameIndex(mask: number, center: boolean, frame: number): number {
+  return ((center ? 16 : 0) + mask) * FLAME_FRAMES + frame;
+}
+
+/** Gera todas as texturas do jogo e as animações básicas. */
+export function registerArt(scene: Phaser.Scene): void {
+  const tx = scene.textures;
+  registerFonts(scene);
+
+  BOMBERS.forEach((pal, i) => {
+    addFrames(tx, `bomber-${i}`, bomberSheet(pal));
+    addImage(tx, `head-${i}`, headIcon(pal));
+    addImage(tx, `head-dead-${i}`, headIcon(pal, true));
+    const a = scene.anims;
+    const mk = (key: string, frames: number[], rate: number) => {
+      if (!a.exists(key)) a.create({ key, frames: frames.map((f) => ({ key: `bomber-${i}`, frame: f })), frameRate: rate, repeat: -1 });
+    };
+    mk(`b${i}-walk-down`, [1, 0, 2, 0], 9);
+    mk(`b${i}-walk-up`, [4, 3, 5, 3], 9);
+    mk(`b${i}-walk-side`, [7, 6, 8, 6], 9);
+    mk(`b${i}-win`, [9, 10], 4);
+  });
+  addImage(tx, 'shadow', shadowPx());
+
+  for (const theme of THEMES) {
+    const t = buildTheme(theme);
+    addFrames(tx, `${theme}-floor`, t.floor);
+    addFrames(tx, `${theme}-floorS`, t.floorShadow);
+    addImage(tx, `${theme}-wall`, t.wall);
+    addImage(tx, `${theme}-pillar`, t.pillar);
+    addImage(tx, `${theme}-block`, t.block);
+    addFrames(tx, `${theme}-break`, t.breakFrames);
+  }
+
+  for (const kind of ['normal', 'remote', 'pierce'] as BombKind[]) {
+    addFrames(tx, `bomb-${kind}`, bombFrames(kind));
+    if (!scene.anims.exists(`bomb-${kind}`)) {
+      scene.anims.create({ key: `bomb-${kind}`, frames: scene.anims.generateFrameNumbers(`bomb-${kind}`, { start: 0, end: 3 }), frameRate: 12, repeat: -1 });
+    }
+  }
+
+  const flames: Px[] = [];
+  for (const center of [false, true]) for (let mask = 0; mask < 16; mask++) for (let f = 0; f < FLAME_FRAMES; f++) flames.push(flameFrame(mask, center, f));
+  addFrames(tx, 'flames', flames);
+
+  for (const type of ITEM_TYPES) {
+    addFrames(tx, `item-${type}`, itemFrames(type));
+    if (!scene.anims.exists(`item-${type}`)) {
+      scene.anims.create({ key: `item-${type}`, frames: scene.anims.generateFrameNumbers(`item-${type}`, { start: 0, end: 1 }), frameRate: 4, repeat: -1 });
+    }
+  }
+  addFrames(tx, 'puff', puffFrames());
+
+  addImage(tx, 'sky', skyPx());
+  for (let i = 0; i < 3; i++) addImage(tx, `cloud-${i}`, cloudPx(i + 3, 48 + i * 16, 18 + i * 4));
+  addImage(tx, 'city-far', cityPx(4, true));
+  addImage(tx, 'city-near', cityPx(9, false));
+  addImage(tx, 'concrete', concretePx());
+  addImage(tx, 'hudbar', hudBarPx());
+  addImage(tx, 'hudbox-20', hudBoxPx(20));
+  addImage(tx, 'hudbox-36', hudBoxPx(36));
+  addImage(tx, 'statusbar', statusBarPx());
+  addImage(tx, 'logo', logoPx(glyph));
+}
+
+/** Painel verde com moldura no tamanho pedido (gerado sob demanda). */
+export function boardTexture(scene: Phaser.Scene, w: number, h: number): string {
+  const key = `board-${w}x${h}`;
+  if (!scene.textures.exists(key)) addImage(scene.textures, key, boardPx(w, h));
+  return key;
+}
