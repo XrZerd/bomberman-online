@@ -1,6 +1,6 @@
 # Referências Visuais
 
-> **Status honesto:** nenhuma imagem foi analisada ainda. As pastas em `references/visual/` estão vazias aguardando capturas. Os pontos abaixo vêm de descrições textuais em fontes públicas e devem ser confirmados com imagens.
+> **Status:** 9 capturas do SB2 foram analisadas (seção “Análise das capturas do SB2”, abaixo). SB3, SB4 e SB5 ainda não têm imagens; as informações sobre esses jogos vêm só de descrições em texto.
 
 ## Regras
 - Usar apenas como referência de estilo; todos os assets do jogo são originais.
@@ -13,6 +13,51 @@ Fontes: [Wikipedia](https://en.wikipedia.org/wiki/Super_Bomberman_2), [TCRF](htt
 - Batalha individual ou em times.
 - A observar nas imagens: proporção dos personagens, paleta, HUD superior, molduras de menu, fontes, efeitos de explosão.
 
+### Análise das capturas do SB2 (`references/visual/super-bomberman-2/`)
+Obs.: as capturas estão esticadas (cerca de 800×603 a partir de 256×224), então as proporções dos pixels não são exatas.
+
+**Tela-título (`tela-titulo.png`)**
+- Céu azul com nuvens em faixas horizontais e prédios cinza nos cantos inferiores.
+- Logo grande com degradê de laranja para vermelho, contorno escuro e linhas de velocidade.
+- Opções em fonte bitmap amarelo-laranja grossa, com sombra.
+- Personagens grandes nas laterais: herói branco à direita e um vilão de armadura amarela à esquerda.
+- Para o nosso jogo: criar logo e mascotes originais, mantendo a mesma energia e composição.
+
+**Menus de batalha (`battle-menu.png`, `battle-config-menu.png`, `single-match.png`)**
+- Fundo: muro de concreto cinza com crateras e, embaixo, uma rua onde dois bombardeiros (branco e preto) ficam parados com uma bomba entre eles.
+- Painel: “lousa” verde-escura com moldura branca, dividida em linhas por traços brancos e com uma coluna estreita à esquerda para o cursor.
+- Cursor: seta azul apontando para a direita.
+- Texto em três estilos de fonte bitmap com contorno:
+  - laranja: rótulos;
+  - azul/ciano: opções e valores ON e MAN;
+  - vermelho: COM.
+- Opções vistas:
+  - SINGLE MATCH / TAG MATCH;
+  - COM LEVEL (5), BATTLE (3 vitórias), TIME (2:00), G-BOMBER (ON);
+  - 1–4 PLAYER, cada um MAN ou COM, com o ícone da cabeça na cor do jogador.
+
+**Seleção de arena (`stage-selection-1.png`, `-2.png`)**
+- Mesmo painel verde, com a miniatura do mapa à esquerda e “STAGE”, o número e setas ◀ ▶ à direita.
+- Stage 1: clássico, com pilares cinza e tijolos.
+- Stage 2: tema de gelo/azul, com buracos escuros (provavelmente teletransporte ou armadilha; não confirmado), blocos marrons e bolas de neve.
+
+**Arena (`stage-1.png`, `power-ups.png`)**
+- A arena cobre a tela inteira, abaixo do HUD.
+- Bordas de blocos cinza em relevo, iluminados em cima à esquerda; pilares fixos iguais às bordas, em posições alternadas.
+- Blocos destrutíveis de tijolo cinza e piso verde-escuro com uma sombra na borda superior de cada célula livre.
+- Grade de 15 colunas com bordas, ou seja, 13 colunas jogáveis. Na vertical, vemos 11 linhas jogáveis entre as bordas. Bate com os 15×13 de MECHANICS.md.
+- Spawns nos 4 cantos, com 3 células livres em “L”.
+- Personagens com cabeça grande, cerca de 1 célula de altura, e sombra elíptica preta no chão.
+- Itens: quadrado com moldura vermelha e ícone (vistos: luva azul e foguete/patins). A bomba tem uma variação vermelha com pavio.
+
+**HUD (`HUD.png`)**
+- Barra laranja no topo, com a borda vermelha e a lateral listrada.
+- Contém: ícone da cabeça de cada jogador (branco, preto, vermelho, azul), placar de vitórias em caixa preta e relógio central `M:SS` em caixa preta.
+- Números em fonte bitmap branca.
+
+### Paleta observada (aproximada)
+Verde do piso #1E5A32 · cinza dos blocos #8A8A8A/#5C5C5C · laranja do HUD #F8B030 · laranja do texto #F89020 · azul do texto #30A8F8 · lousa verde #3C7840.
+
 ## Super Bomberman 3 (SNES, 1995) — complementar
 Fontes: [Giant Bomb](https://www.giantbomb.com/games/3030-7190/), [Hardcore Gaming 101](https://www.hardcoregaming101.net/super-bomberman-3/), [StrategyWiki](https://strategywiki.org/wiki/Super_Bomberman_3/Controls), [TCRF](https://tcrf.net/Super_Bomberman_3)
 - Introduz montarias tipo canguru vindas de ovos; ao ser atingido, perde-se a montaria (com breve invencibilidade) em vez de morrer.
@@ -23,6 +68,6 @@ Fontes: [Giant Bomb](https://www.giantbomb.com/games/3030-7190/), [Hardcore Gami
 - **Ainda não pesquisados com fontes confiáveis.** Pendente: animais disponíveis e habilidades.
 
 ## O que ainda falta fornecer (em `references/visual/`)
-- SB2: tela-título, menus, seleção de arena, todas as arenas de batalha, HUD, resultado, animações de personagem, explosões, itens.
+- SB2: arenas 3–10 e as ocultas, explosões (centro, braços, pontas), animação de morte, tela de resultado/vitória, ícones de todos os itens, TAG MATCH.
 - SB3: montarias (cada cor) e efeitos das habilidades.
 - SB4/SB5: animais, montarias e itens exclusivos.
