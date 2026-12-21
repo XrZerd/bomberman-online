@@ -29,6 +29,16 @@ type Listener<T> = (v: T) => void;
 
 const SESSION_KEY = 'bomber-online-session';
 
+/**
+ * Latência artificial para testes: `?lag=100` atrasa 100 ms cada sentido (ida e volta = 200 ms).
+ * `?jitter=20` soma uma variação aleatória de até 20 ms, preservando a ordem das mensagens.
+ */
+function readLag(): { lag: number; jitter: number } {
+  const q = new URLSearchParams(location.search);
+  const n = (k: string) => Math.max(0, Math.min(1000, Number(q.get(k)) || 0));
+  return { lag: n('lag'), jitter: n('jitter') };
+}
+
 /** Endereço do servidor: VITE_SERVER_URL ou o mesmo host da página na porta padrão. */
 export function serverUrl(): string {
   const env = import.meta.env.VITE_SERVER_URL as string | undefined;
@@ -49,9 +59,33 @@ class NetClient {
   readonly snapshots: { msg: SnapshotMessage; at: number }[] = [];
   lastRoundEnd: { winner: number | null } | null = null;
   private seq = 0;
+  readonly lag = readLag();
+  /** Momento mínimo da próxima entrega em cada sentido (mantém a ordem com jitter). */
+  private nextOut = 0;
+  private nextIn = 0;
   private lobbyListeners = new Set<Listener<LobbyState>>();
   private roundListeners = new Set<Listener<RoundInfo>>();
   private dropListeners = new Set<Listener<string>>();
+
+  private delay(dirOut: boolean, fn: () => void): void {
+    const { lag, jitter } = this.lag;
+    if (lag === 0 && jitter === 0) return fn();
+    const now = performance.now();
+    let at = now + lag + Math.random() * jitter;
+    if (dirOut) at = this.nextOut = Math.max(at, this.nextOut);
+    else at = this.nextIn = Math.max(at, this.nextIn);
+    setTimeout(fn, at - now);
+  }
+
+  /** Envia um evento ao servidor (com a latência artificial, se ativa). */
+  private send(fn: (s: GameSocket) => void): void {
+    this.delay(true, () => this.socket && fn(this.socket));
+  }
+
+  /** Embrulha um tratador de mensagem recebida com a latência artificial. */
+  private recv<A extends unknown[]>(fn: (...a: A) => void): (...a: A) => void {
+    return (...a: A) => this.delay(false, () => fn(...a));
+  }
 
   get connected(): boolean {
     return this.socket?.connected ?? false;
@@ -71,21 +105,21 @@ class NetClient {
     if (!this.socket) {
       const s: GameSocket = io(serverUrl(), { transports: ['websocket'], reconnection: true, reconnectionAttempts: 5, timeout: 5000 });
       this.socket = s;
-      s.on('lobby', (l) => this.setLobby(l));
-      s.on('roundStart', (r) => {
+      s.on('lobby', this.recv((l: LobbyState) => this.setLobby(l)));
+      s.on('roundStart', this.recv((r: RoundInfo) => {
         this.round = r;
         this.snapshots.length = 0;
         this.lastRoundEnd = null;
         for (const fn of this.roundListeners) fn(r);
-      });
-      s.on('snapshot', (msg) => {
+      }));
+      s.on('snapshot', this.recv((msg: SnapshotMessage) => {
         this.snapshots.push({ msg, at: performance.now() });
         if (this.snapshots.length > 30) this.snapshots.splice(0, this.snapshots.length - 30);
-      });
-      s.on('roundEnd', (m) => {
+      }));
+      s.on('roundEnd', this.recv((m: { winner: number | null; lobby: LobbyState }) => {
         this.lastRoundEnd = { winner: m.winner };
         this.setLobby(m.lobby);
-      });
+      }));
       s.on('disconnect', (reason) => {
         if (reason === 'io client disconnect') return;
         for (const fn of this.dropListeners) fn('CONEXÃO PERDIDA');
@@ -130,10 +164,14 @@ class NetClient {
   private call<T>(fn: (cb: (r: T) => void) => void, ms = 6000): Promise<T> {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('SEM RESPOSTA DO SERVIDOR')), ms);
-      fn((r) => {
-        clearTimeout(timer);
-        resolve(r);
-      });
+      this.delay(true, () =>
+        fn((r) =>
+          this.delay(false, () => {
+            clearTimeout(timer);
+            resolve(r);
+          }),
+        ),
+      );
     });
   }
 
@@ -166,7 +204,7 @@ class NetClient {
   }
 
   leaveRoom(): void {
-    this.socket?.emit('leaveRoom');
+    this.send((s) => s.emit('leaveRoom'));
     this.forget();
   }
 
@@ -183,15 +221,15 @@ class NetClient {
   }
 
   setReady(ready: boolean): void {
-    this.socket?.emit('setReady', ready);
+    this.send((s) => s.emit('setReady', ready));
   }
 
   setColor(colorIndex: number): void {
-    this.socket?.emit('setColor', colorIndex);
+    this.send((s) => s.emit('setColor', colorIndex));
   }
 
   updateSettings(patch: Partial<RoomSettings>): void {
-    this.socket?.emit('updateSettings', patch);
+    this.send((s) => s.emit('updateSettings', patch));
   }
 
   startMatch(): Promise<{ ok: boolean; error?: string }> {
@@ -199,11 +237,14 @@ class NetClient {
   }
 
   backToLobby(): void {
-    this.socket?.emit('backToLobby');
+    this.send((s) => s.emit('backToLobby'));
   }
 
-  sendInput(dir: Dir | null, bomb: boolean, action: boolean): void {
-    this.socket?.emit('input', { seq: ++this.seq, dir, bomb, action });
+  /** Envia o input de um tick e devolve seu número de sequência (para a predição). */
+  sendInput(dir: Dir | null, bomb: boolean, action: boolean): number {
+    const msg = { seq: ++this.seq, dir, bomb, action };
+    this.send((s) => s.emit('input', msg));
+    return msg.seq;
   }
 
   onLobby(scene: { events: { once(e: string, fn: () => void): void } }, fn: Listener<LobbyState>): void {

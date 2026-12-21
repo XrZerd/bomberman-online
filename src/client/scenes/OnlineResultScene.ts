@@ -27,7 +27,9 @@ export class OnlineResultScene extends Phaser.Scene {
     const iWon = lobby.champion === net.playerId;
     playSfx(iWon ? 'win' : 'lose');
     const me = lobby.seats.find((s) => s.id === net.playerId);
-    concreteBackdrop(this, me?.colorIndex ?? 0, champ?.colorIndex ?? 1);
+    // À direita, o campeão; se o campeão for você, um adversário.
+    const other = iWon ? lobby.seats.find((x) => x.id !== net.playerId) : champ;
+    concreteBackdrop(this, me?.colorIndex ?? 0, other?.colorIndex ?? 1);
     pixelText(this, 128, 14, iWon ? 'CAMPEÃO!' : champ ? `${champ.name} É O CAMPEÃO` : 'FIM DE JOGO', iWon ? 'big-orange' : 'big-white').setOrigin(0.5);
 
     const rowH = 26;

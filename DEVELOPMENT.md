@@ -37,15 +37,22 @@ Concluído:
 - Ciclo: lobby → contagem → round → fim de round → próximo round / campeão → volta ao lobby.
 - Desconexão: no lobby remove; na partida, 15 s para reconectar (token na sessionStorage,
   sobrevive a recarregar a página); expirado, o personagem é eliminado. Saída voluntária elimina.
-- Cliente: menu online (nome, cor, criar/entrar), lobby, partida com interpolação dos jogadores,
-  resultado compartilhado.
+- Cliente: menu online (nome, cor, criar/entrar), lobby, partida com interpolação dos outros
+  jogadores, resultado compartilhado.
+- Predição do jogador local: o cliente envia um input por tick (60 Hz) com número de sequência; o
+  servidor consome um por tick (fila de até 8, fundindo os mais antigos sem perder bomba/ação) e
+  devolve no snapshot o último aplicado (`ack`). O cliente parte da posição confirmada e reaplica os
+  inputs pendentes com a mesma `movePlayer` (`src/shared/net/prediction.ts`). Bombas não são
+  previstas: aparecem após a ida e volta da rede.
+- Latência simulada para teste: `?lag=100&jitter=20` na URL do cliente (ms por sentido).
 - Testes: 9 da sala (`tests/room.test.ts`) e 1 de integração com clientes Socket.IO reais.
   Verificado no navegador com dois clientes: criar/entrar, prontos, bot, início, movimento
   sincronizado, reconexão depois de recarregar a página no meio do round.
 
 Falta:
-- Predição do movimento local (hoje o próprio jogador sente a latência da rede).
-- Testar com latência real (internet) e mais de 2 clientes humanos no navegador.
+- Testar com latência real (internet), 3–4 humanos e sensação de controle a 60 FPS com lag
+  (no ambiente de teste o painel do navegador rodava a 2 FPS; a predição foi verificada por script).
+- Suavizar correções visuais quando a predição diverge (ex.: bomba de outro jogador surgindo na frente).
 - Lista de salas públicas; servir o cliente e o servidor no mesmo processo para deploy.
 
 ## Próximas etapas

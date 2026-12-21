@@ -21,7 +21,7 @@ const JOIN_ERRORS: Record<string, string> = {
 };
 
 /** Limite simples de mensagens por segundo por socket (proteção contra flood). */
-const MAX_MESSAGES_PER_SECOND = 120;
+const MAX_MESSAGES_PER_SECOND = 200;
 
 export interface GameServer {
   http: HttpServer;

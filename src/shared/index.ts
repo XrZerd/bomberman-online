@@ -10,3 +10,4 @@ export * from './game';
 export * from './ai/danger';
 export * from './ai/bot';
 export * from './net/protocol';
+export * from './net/prediction';

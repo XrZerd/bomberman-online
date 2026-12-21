@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { Dir, fromSnapshot, GameState, LobbyState, SNAPSHOT_EVERY, Snapshot, TICK_RATE, withRules } from '../../shared';
+import { Dir, DT, fromSnapshot, GameRules, GameState, LobbyState, predictPlayer, SNAPSHOT_EVERY, Snapshot, TICK_RATE, withRules } from '../../shared';
 import { pixelText, setPixelText } from '../art/font';
 import { SCREEN_H, SCREEN_W } from '../art/scenery';
 import { playEventSounds } from '../audio/eventSounds';
@@ -27,8 +27,13 @@ export class OnlineGameScene extends Phaser.Scene {
   private prev: Snapshot | null = null;
   private cur: Snapshot | null = null;
   private curAt = 0;
-  private lastDir: Dir | null = null;
-  private lastSendAt = 0;
+  private rules!: GameRules;
+  /** Inputs enviados e ainda não confirmados pelo servidor (para a predição). */
+  private pending: { seq: number; dir: Dir | null }[] = [];
+  private ack = -1;
+  private acc = 0;
+  private pendingBomb = false;
+  private pendingAction = false;
   private menu: MenuBoard | null = null;
   private menuLayer: Phaser.GameObjects.GameObject[] = [];
   private notice!: Phaser.GameObjects.BitmapText;
@@ -50,12 +55,16 @@ export class OnlineGameScene extends Phaser.Scene {
     this.prev = null;
     this.cur = round.state;
     this.curAt = performance.now();
-    this.lastDir = null;
+    this.pending = [];
+    this.ack = -1;
+    this.acc = 0;
+    this.pendingBomb = this.pendingAction = false;
     this.menu = null;
     this.menuLayer = [];
     this.ended = false;
     this.state = fromSnapshot(round.state);
     const rules = withRules({ roundTime: lobby.settings.roundTime });
+    this.rules = rules;
     const wins: Record<number, number> = {};
     for (const s of lobby.seats) wins[s.id] = s.wins;
     this.cameras.main.setBackgroundColor(0x101018);
@@ -109,23 +118,26 @@ export class OnlineGameScene extends Phaser.Scene {
     banner(this, text, winner === me ? 'big-orange' : winner === null ? 'big-white' : 'big-blue', 2000);
   }
 
-  private sendInput(now: number): void {
+  /** Envia um input por tick de simulação (60 Hz), como o servidor consome. */
+  private sendInputs(deltaMs: number): void {
     const menuOpen = this.menu !== null;
-    const dir = menuOpen ? null : this.controls.dir();
-    const bomb = !menuOpen && this.controls.consume('bomb');
-    const action = !menuOpen && this.controls.consume('action');
-    // Envia quando algo muda; reenvia a direção periodicamente como garantia.
-    if (dir !== this.lastDir || bomb || action || now - this.lastSendAt > 250) {
-      net.sendInput(dir, bomb, action);
-      this.lastDir = dir;
-      this.lastSendAt = now;
+    this.pendingBomb ||= !menuOpen && this.controls.consume('bomb');
+    this.pendingAction ||= !menuOpen && this.controls.consume('action');
+    this.acc += Math.min(deltaMs / 1000, 0.1);
+    while (this.acc >= DT) {
+      this.acc -= DT;
+      const dir = menuOpen ? null : this.controls.dir();
+      const seq = net.sendInput(dir, this.pendingBomb, this.pendingAction);
+      this.pendingBomb = this.pendingAction = false;
+      this.pending.push({ seq, dir });
     }
+    if (this.pending.length > 180) this.pending.splice(0, this.pending.length - 180);
   }
 
-  update(time: number): void {
+  update(time: number, deltaMs: number): void {
     const now = performance.now();
     if (this.controls.consume('pause') && !this.menu) this.openMenu();
-    if (!this.ended && this.phase === 'playing') this.sendInput(now);
+    if (!this.ended && this.phase === 'playing') this.sendInputs(deltaMs);
 
     // Consome os snapshots que chegaram desde o último frame.
     const events = [];
@@ -134,8 +146,11 @@ export class OnlineGameScene extends Phaser.Scene {
       this.prev = this.cur;
       this.cur = msg.state;
       this.curAt = at;
+      this.ack = msg.ack;
       events.push(...msg.events);
     }
+    // Descarta o que o servidor já aplicou.
+    while (this.pending.length > 0 && this.pending[0].seq <= this.ack) this.pending.shift();
     if (this.cur) {
       this.applySnapshot(this.cur, now);
       if (events.length > 0) {
@@ -161,12 +176,19 @@ export class OnlineGameScene extends Phaser.Scene {
     s.tick = cur.tick;
     s.phase = cur.phase;
     s.winner = cur.winner;
+    const me = net.playerId;
     s.players = cur.players.map((p) => {
+      if (p.id === me) return p;
       const old = prev?.players.find((o) => o.id === p.id);
       // Teleportes grandes (ex.: novo round) não são interpolados.
       if (!old || Math.abs(old.x - p.x) + Math.abs(old.y - p.y) > 1.5) return p;
       return { ...p, x: old.x + (p.x - old.x) * t, y: old.y + (p.y - old.y) * t };
     });
+    // Jogador local: posição confirmada + inputs ainda não processados (resposta imediata).
+    if (this.phase === 'playing') {
+      const predicted = predictPlayer(s, me, this.pending.map((i) => i.dir), this.rules);
+      if (predicted) s.players = s.players.map((p) => (p.id === me ? predicted : p));
+    }
   }
 
   private openMenu(): void {

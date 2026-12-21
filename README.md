@@ -36,6 +36,9 @@ que entram com **Entrar em Sala**. Na mesma rede, os outros jogadores abrem
 `http://SEU_IP:5173` (o Vite já aceita conexões externas). O cliente procura o servidor no mesmo
 host da página, na porta 3001; para outro endereço, defina `VITE_SERVER_URL` ao rodar o cliente.
 
+Para testar como seria jogar pela internet, acrescente `?lag=100&jitter=20` ao endereço do cliente
+(100 ms de atraso em cada sentido, com variação de até 20 ms).
+
 Outros comandos:
 
 | Comando | O que faz |

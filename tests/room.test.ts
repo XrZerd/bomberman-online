@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RECONNECT_GRACE, ServerToClientEvents, TICK_RATE } from '../src/shared';
-import { COUNTDOWN_LOBBY, COUNTDOWN_ROUND, ROUND_END_DELAY, Room, RoomTransport } from '../src/server/Room';
+import { MAX_INPUT_QUEUE, COUNTDOWN_LOBBY, COUNTDOWN_ROUND, ROUND_END_DELAY, Room, RoomTransport } from '../src/server/Room';
 
 interface Sent {
   to: 'room' | number;
@@ -167,5 +167,35 @@ describe('sala online', () => {
     expect(room.isDead).toBe(false);
     ticks(room, RECONNECT_GRACE + 0.1);
     expect(room.isDead).toBe(true);
+  });
+
+  it('consome um input por tick, confirma o seq aplicado e não perde bombas ao enxugar a fila', () => {
+    const { room } = startedRoom();
+    const m = room.members.get(1)!;
+    for (let k = 1; k <= 3; k++) room.receiveInput(1, { seq: k, dir: 'down', bomb: false, action: false });
+    room.tick();
+    expect(m.ackSeq).toBe(1);
+    expect(m.queue.length).toBe(2);
+    room.tick();
+    room.tick();
+    expect(m.ackSeq).toBe(3);
+    // Fila estourada: a bomba do input descartado passa adiante.
+    room.receiveInput(1, { seq: 4, dir: null, bomb: true, action: false });
+    for (let k = 5; k <= 4 + MAX_INPUT_QUEUE; k++) room.receiveInput(1, { seq: k, dir: null, bomb: false, action: false });
+    expect(m.queue.length).toBe(MAX_INPUT_QUEUE);
+    expect(m.queue[0].bomb).toBe(true);
+    room.tick();
+    expect(room.state!.bombs.length).toBe(1);
+  });
+
+  it('reconexão reinicia a numeração de inputs do cliente', () => {
+    const { room } = startedRoom();
+    room.receiveInput(2, { seq: 500, dir: 'left', bomb: false, action: false });
+    room.tick();
+    room.disconnect(2);
+    room.reconnect('t2');
+    room.receiveInput(2, { seq: 1, dir: 'up', bomb: false, action: false });
+    room.tick();
+    expect(room.members.get(2)!.ackSeq).toBe(1);
   });
 });

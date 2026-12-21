@@ -45,10 +45,14 @@ interface Member {
   graceLeft: number;
   lastSeq: number;
   dir: PlayerInput['dir'];
-  /** Bomba/ação ficam travadas até serem consumidas por um tick. */
-  bombLatch: boolean;
-  actionLatch: boolean;
+  /** Inputs por tick ainda não aplicados (o cliente envia um por tick). */
+  queue: InputMessage[];
+  /** Último seq aplicado pela simulação (vai no snapshot para a reconciliação do cliente). */
+  ackSeq: number;
 }
+
+/** Máximo de inputs enfileirados; acima disso os mais antigos são fundidos (cliente adiantado). */
+export const MAX_INPUT_QUEUE = 8;
 
 export const COUNTDOWN_LOBBY = 3;
 export const COUNTDOWN_ROUND = 2;
@@ -105,7 +109,7 @@ export class Room {
     if (id < 0) return 'full';
     const m: Member = {
       id, token, name, colorIndex: this.freeColor(colorIndex), ready: false, connected: true, isBot: false, wins: 0,
-      graceLeft: 0, lastSeq: -1, dir: null, bombLatch: false, actionLatch: false,
+      graceLeft: 0, lastSeq: -1, dir: null, queue: [], ackSeq: -1,
     };
     this.members.set(id, m);
     if (!this.members.has(this.hostId) || this.members.get(this.hostId)!.isBot) this.hostId = id;
@@ -124,6 +128,10 @@ export class Room {
     if (!m) return undefined;
     m.connected = true;
     m.graceLeft = 0;
+    // O cliente pode ter recarregado a página: a numeração dos inputs recomeça.
+    m.lastSeq = -1;
+    m.ackSeq = -1;
+    m.queue = [];
     this.broadcastLobby();
     return m;
   }
@@ -139,7 +147,7 @@ export class Room {
     m.connected = false;
     m.graceLeft = RECONNECT_GRACE;
     m.dir = null;
-    m.bombLatch = m.actionLatch = false;
+    m.queue = [];
     this.migrateHost();
     this.broadcastLobby();
   }
@@ -233,7 +241,7 @@ export class Room {
       if (bid < 0) break;
       this.members.set(bid, {
         id: bid, token: '', name: `COM ${i + 1}`, colorIndex: this.freeColor(-1), ready: true, connected: true, isBot: true, wins: 0,
-        graceLeft: 0, lastSeq: -1, dir: null, bombLatch: false, actionLatch: false,
+        graceLeft: 0, lastSeq: -1, dir: null, queue: [], ackSeq: -1,
       });
     }
     for (const m of this.members.values()) m.wins = 0;
@@ -260,7 +268,7 @@ export class Room {
     this.bots = members.filter((m) => m.isBot).map((m) => new BotBrain(m.id, botProfile(this.settings.comLevel), (this.seedBase + m.id * 101 + this.round) | 0));
     for (const m of members) {
       m.dir = null;
-      m.bombLatch = m.actionLatch = false;
+        m.queue = [];
       // Quem saiu de vez começa o round já eliminado.
       if (!m.isBot && !m.connected && m.graceLeft <= 0) {
         const p = this.state.players.find((pp) => pp.id === m.id)!;
@@ -286,9 +294,12 @@ export class Room {
     if (!m || m.isBot || !m.connected) return;
     if (msg.seq <= m.lastSeq) return;
     m.lastSeq = msg.seq;
-    m.dir = msg.dir;
-    if (msg.bomb) m.bombLatch = true;
-    if (msg.action) m.actionLatch = true;
+    m.queue.push(msg);
+    while (m.queue.length > MAX_INPUT_QUEUE) {
+      // Funde o mais antigo no seguinte sem perder bomba/ação.
+      const old = m.queue.shift()!;
+      m.queue[0] = { ...m.queue[0], bomb: m.queue[0].bomb || old.bomb, action: m.queue[0].action || old.action };
+    }
   }
 
   backToLobby(id: number): void {
@@ -357,8 +368,17 @@ export class Room {
     const inputs: Record<number, PlayerInput> = {};
     for (const m of this.members.values()) {
       if (m.isBot) continue;
-      inputs[m.id] = m.connected ? { dir: m.dir, bomb: m.bombLatch, action: m.actionLatch } : NO_INPUT;
-      m.bombLatch = m.actionLatch = false;
+      if (!m.connected) {
+        inputs[m.id] = NO_INPUT;
+        continue;
+      }
+      // Um input por tick; sem input novo, mantém a última direção (rede atrasou).
+      const next = m.queue.shift();
+      if (next) {
+        m.dir = next.dir;
+        m.ackSeq = next.seq;
+      }
+      inputs[m.id] = { dir: m.dir, bomb: next?.bomb ?? false, action: next?.action ?? false };
     }
     for (const b of this.bots) inputs[b.playerId] = b.think(state, this.rules);
     // step() zera state.events; eventos externos (ex.: saída voluntária) ficam em pendingEvents.
@@ -388,7 +408,7 @@ export class Room {
     this.ticksSinceSnapshot = 0;
     for (const m of this.humans) {
       if (!m.connected) continue;
-      this.transport.toPlayer(m.id, 'snapshot', { state: snap, events, ack: m.lastSeq });
+      this.transport.toPlayer(m.id, 'snapshot', { state: snap, events, ack: m.ackSeq });
     }
   }
 
