@@ -10,7 +10,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "server": "tsx src/server/index.ts",
+    "server:watch": "tsx watch src/server/index.ts"
   },
   "repository": {
     "type": "git",
@@ -22,12 +24,15 @@
   },
   "homepage": "https://github.com/XrZerd/bomberman-online#readme",
   "devDependencies": {
+    "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "phaser": "^3.90.0"
+    "phaser": "^3.90.0",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4"
   },
   "private": true
 }

@@ -9,3 +9,4 @@ export * from './movement';
 export * from './game';
 export * from './ai/danger';
 export * from './ai/bot';
+export * from './net/protocol';

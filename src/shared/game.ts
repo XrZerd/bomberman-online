@@ -113,6 +113,12 @@ function killPlayer(state: GameState, player: Player, rules: GameRules): void {
   state.events.push({ type: 'playerDied', player: player.id });
 }
 
+/** Elimina um jogador por motivo externo (ex.: desconexão no online). Usa a mesma animação de morte. */
+export function eliminatePlayer(state: GameState, playerId: number, rules: GameRules = DEFAULT_RULES): void {
+  const p = state.players.find((pp) => pp.id === playerId);
+  if (p && state.phase === 'playing') killPlayer(state, p, rules);
+}
+
 function handleActions(state: GameState, player: Player, input: PlayerInput, rules: GameRules): void {
   const cell = cellOf(player);
   if (input.bomb && canPlaceBombs(player)) {
@@ -196,7 +202,7 @@ function checkRoundEnd(state: GameState): void {
 }
 
 /**
- * Avança a simulação em um tick fixo. Usado tanto no singleplayer quanto (futuramente) no servidor.
+ * Avança a simulação em um tick fixo. Usado tanto no singleplayer quanto no servidor online.
  * `inputs` é indexado pelo id do jogador.
  */
 export function step(state: GameState, inputs: Record<number, PlayerInput>, rules: GameRules = DEFAULT_RULES): void {
