@@ -1,6 +1,12 @@
-import { randomBytes } from 'node:crypto';
-import { normalizeCode, ROOM_CODE_CHARS, ROOM_CODE_LENGTH, ServerToClientEvents } from '../shared';
+import { normalizeCode, ROOM_CODE_CHARS, ROOM_CODE_LENGTH } from '../shared';
 import { JoinError, Room, RoomTransport } from './Room';
+
+/** Bytes aleatórios seguros (Web Crypto: disponível no Node e nos navegadores). */
+function randomBytes(n: number): Uint8Array {
+  const out = new Uint8Array(n);
+  globalThis.crypto.getRandomValues(out);
+  return out;
+}
 
 export interface Seat {
   room: Room;
@@ -11,9 +17,14 @@ export interface Seat {
 export class RoomManager {
   readonly rooms = new Map<string, Room>();
 
-  constructor(private readonly makeTransport: (code: string) => RoomTransport) {}
+  /** `fixedCode`: código único usado quando o navegador do anfitrião hospeda uma só sala. */
+  constructor(private readonly makeTransport: (code: string) => RoomTransport, private readonly fixedCode?: string) {}
 
   private newCode(): string {
+    if (this.fixedCode) {
+      if (this.rooms.has(this.fixedCode)) throw new Error('Esta sala já existe');
+      return this.fixedCode;
+    }
     for (let attempt = 0; attempt < 1000; attempt++) {
       const bytes = randomBytes(ROOM_CODE_LENGTH);
       let code = '';
@@ -24,7 +35,7 @@ export class RoomManager {
   }
 
   static newToken(): string {
-    return randomBytes(16).toString('hex');
+    return [...randomBytes(16)].map((b) => b.toString(16).padStart(2, '0')).join('');
   }
 
   create(name: string, colorIndex: number, token: string): Seat {
@@ -59,4 +70,3 @@ export class RoomManager {
   }
 }
 
-export type { ServerToClientEvents };

@@ -58,8 +58,11 @@ export interface LobbyState {
 /** Estado enviado aos clientes: sem os itens escondidos nos blocos (evita trapaça). */
 export type Snapshot = Omit<GameState, 'hidden' | 'events'>;
 
+/** Snapshot de rede: o mapa de tiles só vai quando muda; números com 3 casas decimais. */
+export type NetSnapshot = Omit<Snapshot, 'tiles'> & { tiles?: Snapshot['tiles'] };
+
 export interface SnapshotMessage {
-  state: Snapshot;
+  state: NetSnapshot;
   events: GameEvent[];
   /** Último número de sequência de input processado para este cliente. */
   ack: number;
@@ -128,6 +131,30 @@ export function normalizeCode(raw: unknown): string {
 export function toSnapshot(state: GameState): Snapshot {
   const { hidden, events, ...rest } = state;
   return rest;
+}
+
+function round3(v: unknown): unknown {
+  if (typeof v === 'number') return Number.isInteger(v) ? v : Math.round(v * 1000) / 1000;
+  if (Array.isArray(v)) return v.map(round3);
+  if (v && typeof v === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(v)) out[k] = round3(x);
+    return out;
+  }
+  return v;
+}
+
+/** Snapshot compacto para a rede. `withTiles` = incluir o mapa (mudou desde o último envio). */
+export function toNetSnapshot(state: GameState, withTiles: boolean): NetSnapshot {
+  const { hidden, events, tiles, ...rest } = state;
+  const out = round3(rest) as NetSnapshot;
+  if (withTiles) out.tiles = tiles.slice();
+  return out;
+}
+
+/** Junta um snapshot de rede ao anterior (reaproveitando o mapa se não veio). */
+export function mergeSnapshot(prev: Snapshot, net: NetSnapshot): Snapshot {
+  return { ...net, tiles: net.tiles ?? prev.tiles };
 }
 
 /** Reconstrói um GameState renderizável a partir de um snapshot. */

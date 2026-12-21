@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { Dir, DT, fromSnapshot, GameRules, GameState, LobbyState, predictPlayer, SNAPSHOT_EVERY, Snapshot, TICK_RATE, withRules } from '../../shared';
+import { Dir, DT, fromSnapshot, mergeSnapshot, GameRules, GameState, LobbyState, predictPlayer, SNAPSHOT_EVERY, Snapshot, TICK_RATE, withRules } from '../../shared';
 import { pixelText, setPixelText } from '../art/font';
 import { SCREEN_H, SCREEN_W } from '../art/scenery';
 import { playEventSounds } from '../audio/eventSounds';
@@ -82,6 +82,10 @@ export class OnlineGameScene extends Phaser.Scene {
       banner(this, 'PRONTO?', 'big-orange', 900).setName('ready');
     }
 
+    net.onLost(this, () => {
+      playSfx('error');
+      goTo(this, 'Online');
+    });
     net.onLobby(this, (l) => this.onLobby(l));
     net.onRound(this, () => this.scene.restart());
     net.onDrop(this, () => setPixelText(this.notice, 'CONEXÃO PERDIDA - RECONECTANDO...'));
@@ -144,7 +148,7 @@ export class OnlineGameScene extends Phaser.Scene {
     while (net.snapshots.length > 0) {
       const { msg, at } = net.snapshots.shift()!;
       this.prev = this.cur;
-      this.cur = msg.state;
+      this.cur = this.cur ? mergeSnapshot(this.cur, msg.state) : { ...msg.state, tiles: this.state.tiles };
       this.curAt = at;
       this.ack = msg.ack;
       events.push(...msg.events);

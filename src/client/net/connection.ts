@@ -1,17 +1,17 @@
-import { io, Socket } from 'socket.io-client';
 import {
-  ClientToServerEvents,
   DEFAULT_SERVER_PORT,
   Dir,
   JoinResult,
   LobbyState,
   RoomSettings,
-  ServerToClientEvents,
   Snapshot,
   SnapshotMessage,
 } from '../../shared';
+import { ServerLink, socketLink } from './links';
+import { HostSession, joinPeerRoom } from './p2p';
 
-type GameSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
+/** Onde a sala roda: servidor dedicado, navegador de outro jogador (convidado) ou o seu (anfitrião). */
+export type NetMode = 'server' | 'peer' | 'host';
 
 export interface RoundInfo {
   round: number;
@@ -23,6 +23,7 @@ interface Session {
   code: string;
   token: string;
   playerId: number;
+  mode: NetMode;
 }
 
 type Listener<T> = (v: T) => void;
@@ -51,7 +52,10 @@ export function serverUrl(): string {
  * a rodada atual e uma fila de snapshots para a cena de partida consumir.
  */
 class NetClient {
-  private socket: GameSocket | null = null;
+  private link: ServerLink | null = null;
+  private closeExtra: (() => void) | null = null;
+  private hosting: HostSession | null = null;
+  mode: NetMode = 'server';
   session: Session | null = null;
   lobby: LobbyState | null = null;
   round: RoundInfo | null = null;
@@ -66,6 +70,7 @@ class NetClient {
   private lobbyListeners = new Set<Listener<LobbyState>>();
   private roundListeners = new Set<Listener<RoundInfo>>();
   private dropListeners = new Set<Listener<string>>();
+  private lostListeners = new Set<Listener<string>>();
 
   private delay(dirOut: boolean, fn: () => void): void {
     const { lag, jitter } = this.lag;
@@ -77,18 +82,15 @@ class NetClient {
     setTimeout(fn, at - now);
   }
 
-  /** Envia um evento ao servidor (com a latência artificial, se ativa). */
-  private send(fn: (s: GameSocket) => void): void {
-    this.delay(true, () => this.socket && fn(this.socket));
+  /** Envia um evento (com a latência artificial, se ativa). */
+  private send(fn: (s: ServerLink) => void): void {
+    const link = this.link;
+    this.delay(true, () => link && link === this.link && fn(link));
   }
 
   /** Embrulha um tratador de mensagem recebida com a latência artificial. */
   private recv<A extends unknown[]>(fn: (...a: A) => void): (...a: A) => void {
     return (...a: A) => this.delay(false, () => fn(...a));
-  }
-
-  get connected(): boolean {
-    return this.socket?.connected ?? false;
   }
 
   get playerId(): number {
@@ -99,48 +101,62 @@ class NetClient {
     return !!this.lobby && this.lobby.hostId === this.playerId;
   }
 
-  /** Conecta (se necessário) e resolve quando o socket estiver pronto. */
-  connect(): Promise<void> {
-    if (this.socket?.connected) return Promise.resolve();
-    if (!this.socket) {
-      const s: GameSocket = io(serverUrl(), { transports: ['websocket'], reconnection: true, reconnectionAttempts: 5, timeout: 5000 });
-      this.socket = s;
-      s.on('lobby', this.recv((l: LobbyState) => this.setLobby(l)));
-      s.on('roundStart', this.recv((r: RoundInfo) => {
-        this.round = r;
-        this.snapshots.length = 0;
-        this.lastRoundEnd = null;
-        for (const fn of this.roundListeners) fn(r);
-      }));
-      s.on('snapshot', this.recv((msg: SnapshotMessage) => {
-        this.snapshots.push({ msg, at: performance.now() });
-        if (this.snapshots.length > 30) this.snapshots.splice(0, this.snapshots.length - 30);
-      }));
-      s.on('roundEnd', this.recv((m: { winner: number | null; lobby: LobbyState }) => {
-        this.lastRoundEnd = { winner: m.winner };
-        this.setLobby(m.lobby);
-      }));
-      s.on('disconnect', (reason) => {
-        if (reason === 'io client disconnect') return;
-        for (const fn of this.dropListeners) fn('CONEXÃO PERDIDA');
-      });
-      s.io.on('reconnect', () => void this.tryRejoin());
-    }
-    const s = this.socket;
-    return new Promise((resolve, reject) => {
-      if (s.connected) return resolve();
-      const ok = () => {
-        s.off('connect_error', fail);
-        resolve();
-      };
-      const fail = () => {
-        s.off('connect', ok);
-        reject(new Error('SERVIDOR INDISPONÍVEL'));
-      };
-      s.once('connect', ok);
-      s.once('connect_error', fail);
-      s.connect();
+  /** Você está hospedando a sala no seu navegador (fechar a aba encerra a sala). */
+  get isHosting(): boolean {
+    return this.hosting !== null;
+  }
+
+  /** Troca a conexão ativa e registra os tratadores de mensagens. */
+  private use(link: ServerLink, mode: NetMode, closeExtra: (() => void) | null = null): void {
+    this.closeLink();
+    this.link = link;
+    this.mode = mode;
+    this.closeExtra = closeExtra;
+    link.on('lobby', this.recv((l: LobbyState) => this.setLobby(l)));
+    link.on('roundStart', this.recv((r: RoundInfo) => {
+      this.round = r;
+      this.snapshots.length = 0;
+      this.lastRoundEnd = null;
+      for (const fn of this.roundListeners) fn(r);
+    }));
+    link.on('snapshot', this.recv((msg: SnapshotMessage) => {
+      this.snapshots.push({ msg, at: performance.now() });
+      if (this.snapshots.length > 30) this.snapshots.splice(0, this.snapshots.length - 30);
+    }));
+    link.on('roundEnd', this.recv((m: { winner: number | null; lobby: LobbyState }) => {
+      this.lastRoundEnd = { winner: m.winner };
+      this.setLobby(m.lobby);
+    }));
+    link.onDrop(() => {
+      if (link !== this.link) return;
+      for (const fn of this.dropListeners) fn('CONEXÃO PERDIDA');
+      // Socket.IO reconecta sozinho (onReconnect); no P2P tentamos reabrir a conexão.
+      if (mode === 'peer') void this.recover();
     });
+    link.onReconnect(() => void this.recover());
+  }
+
+  private closeLink(): void {
+    const link = this.link;
+    this.link = null;
+    link?.close();
+    this.closeExtra?.();
+    this.closeExtra = null;
+  }
+
+  private async recover(): Promise<void> {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await new Promise((r) => setTimeout(r, 1000 + attempt * 1500));
+      try {
+        const r = await this.tryRejoin();
+        if (r?.ok) return;
+        if (r && !r.ok) break;
+      } catch {
+        // tenta de novo
+      }
+    }
+    this.forget();
+    for (const fn of this.lostListeners) fn('A SALA FOI ENCERRADA');
   }
 
   private setLobby(l: LobbyState): void {
@@ -150,7 +166,7 @@ class NetClient {
 
   private remember(r: JoinResult): JoinResult {
     if (r.ok && r.playerId && r.token && r.lobby) {
-      this.session = { code: r.lobby.code, token: r.token, playerId: r.playerId };
+      this.session = { code: r.lobby.code, token: r.token, playerId: r.playerId, mode: this.mode };
       this.lobby = r.lobby;
       try {
         sessionStorage.setItem(SESSION_KEY, JSON.stringify(this.session));
@@ -175,14 +191,38 @@ class NetClient {
     });
   }
 
-  async createRoom(name: string, colorIndex: number): Promise<JoinResult> {
-    await this.connect();
-    return this.remember(await this.call<JoinResult>((cb) => this.socket!.emit('createRoom', name, colorIndex, cb)));
+  /** Cria uma sala no seu navegador ('host') ou no servidor dedicado ('server'). */
+  async createRoom(name: string, colorIndex: number, where: 'host' | 'server'): Promise<JoinResult> {
+    this.leaveRoom();
+    if (where === 'host') {
+      const host = await HostSession.start();
+      this.hosting = host;
+      this.use(host.localLink(), 'host');
+    } else {
+      this.use(await socketLink(serverUrl()), 'server');
+    }
+    return this.remember(await this.call<JoinResult>((cb) => this.link!.emit('createRoom', name, colorIndex, cb)));
   }
 
+  /** Entra pelo código: tenta a sala hospedada por um jogador (P2P) e depois o servidor dedicado. */
   async joinRoom(code: string, name: string, colorIndex: number): Promise<JoinResult> {
-    await this.connect();
-    return this.remember(await this.call<JoinResult>((cb) => this.socket!.emit('joinRoom', code, name, colorIndex, cb)));
+    this.leaveRoom();
+    let firstError = 'SALA NÃO ENCONTRADA';
+    try {
+      const p = await joinPeerRoom(code);
+      this.use(p.link, 'peer', p.close);
+      return this.remember(await this.call<JoinResult>((cb) => this.link!.emit('joinRoom', code, name, colorIndex, cb)));
+    } catch (err) {
+      if (err instanceof Error && err.message !== 'SALA NÃO ENCONTRADA') firstError = err.message;
+    }
+    try {
+      this.use(await socketLink(serverUrl()), 'server');
+      const r = await this.call<JoinResult>((cb) => this.link!.emit('joinRoom', code, name, colorIndex, cb));
+      if (!r.ok && r.error === 'SALA NÃO ENCONTRADA') return { ok: false, error: firstError };
+      return this.remember(r);
+    } catch {
+      return { ok: false, error: firstError };
+    }
   }
 
   /** Tenta voltar à sala salva (queda de conexão ou página recarregada). */
@@ -197,15 +237,40 @@ class NetClient {
       }
     }
     if (!saved) return null;
-    await this.connect();
-    const r = await this.call<JoinResult>((cb) => this.socket!.emit('rejoin', saved!.code, saved!.token, cb));
+    // A sala do anfitrião vivia na própria página: depois de recarregar, ela não existe mais.
+    if (saved.mode === 'host') {
+      if (this.hosting && this.link) return { ok: true, playerId: saved.playerId, token: saved.token, lobby: this.lobby ?? undefined };
+      this.forget();
+      return { ok: false, error: 'A SALA FOI ENCERRADA' };
+    }
+    if (saved.mode === 'peer') {
+      const p = await joinPeerRoom(saved.code);
+      this.use(p.link, 'peer', p.close);
+    } else if (!this.link || this.mode !== 'server') {
+      this.use(await socketLink(serverUrl()), 'server');
+    }
+    // Volta a numerar os inputs do zero, como o servidor espera depois de reconectar.
+    this.seq = 0;
+    const r = await this.call<JoinResult>((cb) => this.link!.emit('rejoin', saved!.code, saved!.token, cb));
     if (!r.ok) this.forget();
     return this.remember(r);
   }
 
   leaveRoom(): void {
-    this.send((s) => s.emit('leaveRoom'));
+    const link = this.link;
+    if (link && this.session) this.delay(true, () => link.emit('leaveRoom'));
     this.forget();
+    // Dá tempo da mensagem sair antes de fechar a conexão (e a sala, se você for o anfitrião).
+    const host = this.hosting;
+    this.hosting = null;
+    const close = this.closeExtra;
+    this.link = null;
+    this.closeExtra = null;
+    setTimeout(() => {
+      link?.close();
+      close?.();
+      host?.stop();
+    }, 300 + this.lag.lag);
   }
 
   private forget(): void {
@@ -233,7 +298,7 @@ class NetClient {
   }
 
   startMatch(): Promise<{ ok: boolean; error?: string }> {
-    return this.call((cb) => this.socket!.emit('startMatch', cb));
+    return this.call((cb) => this.link!.emit('startMatch', cb));
   }
 
   backToLobby(): void {
@@ -255,6 +320,12 @@ class NetClient {
   onRound(scene: { events: { once(e: string, fn: () => void): void } }, fn: Listener<RoundInfo>): void {
     this.roundListeners.add(fn);
     scene.events.once('shutdown', () => this.roundListeners.delete(fn));
+  }
+
+  /** A sala acabou ou não foi possível voltar a ela. */
+  onLost(scene: { events: { once(e: string, fn: () => void): void } }, fn: Listener<string>): void {
+    this.lostListeners.add(fn);
+    scene.events.once('shutdown', () => this.lostListeners.delete(fn));
   }
 
   onDrop(scene: { events: { once(e: string, fn: () => void): void } }, fn: Listener<string>): void {

@@ -22,6 +22,7 @@ import {
   STAGES,
   step,
   toSnapshot,
+  toNetSnapshot,
   withRules,
 } from '../shared';
 import type { ServerToClientEvents } from '../shared';
@@ -74,6 +75,8 @@ export class Room {
   private timer = 0;
   private bots: BotBrain[] = [];
   private ticksSinceSnapshot = 0;
+  /** Mapa enviado no último snapshot (para mandar só quando muda). */
+  private sentTiles = '';
   private pendingEvents: GameEvent[] = [];
   private seedBase: number;
 
@@ -277,6 +280,7 @@ export class Room {
     }
     this.pendingEvents = [];
     this.ticksSinceSnapshot = 0;
+    this.sentTiles = this.state.tiles.join(',');
     this.phase = 'countdown';
     this.timer = COUNTDOWN_ROUND;
     this.transport.toRoom('roundStart', { round: this.round, colors: this.colors(), state: toSnapshot(this.state) });
@@ -402,7 +406,9 @@ export class Room {
 
   private flushSnapshot(): void {
     const state = this.state!;
-    const snap = toSnapshot(state);
+    const key = state.tiles.join(',');
+    const snap = toNetSnapshot(state, key !== this.sentTiles);
+    this.sentTiles = key;
     const events = this.pendingEvents;
     this.pendingEvents = [];
     this.ticksSinceSnapshot = 0;

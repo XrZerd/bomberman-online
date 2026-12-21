@@ -47,6 +47,8 @@ export class LobbyScene extends Phaser.Scene {
 
     this.add.image(0, 0, 'concrete').setOrigin(0);
     pixelText(this, 128, 12, `SALA ${lobby.code}`, 'big-orange').setOrigin(0.5).setScale(1);
+    const where = net.mode === 'host' ? 'NO SEU PC' : net.mode === 'peer' ? 'PC DO ANFITRIÃO' : 'SERVIDOR';
+    pixelText(this, 250, 12, where, net.mode === 'host' ? 'small-yellow' : 'small').setOrigin(1, 0.5);
     this.add.image(8, 22, boardTexture(this, 240, MAX_ROOM_PLAYERS * ROW_H + 8)).setOrigin(0);
     for (let i = 0; i < MAX_ROOM_PLAYERS; i++) {
       const y = 26 + i * ROW_H + ROW_H / 2;
@@ -105,6 +107,10 @@ export class LobbyScene extends Phaser.Scene {
     );
     this.info = pixelText(this, 128, 236, '', 'small-yellow').setOrigin(0.5);
 
+    net.onLost(this, () => {
+      playSfx('error');
+      goTo(this, 'Online');
+    });
     net.onLobby(this, (l) => this.sync(l));
     net.onRound(this, () => goTo(this, 'OnlineGame'));
     net.onDrop(this, () => {
@@ -182,7 +188,8 @@ export class LobbyScene extends Phaser.Scene {
       const total = l.seats.length + l.settings.bots;
       setPixelText(
         this.info,
-        total < 2 ? 'ESPERANDO JOGADORES OU ADICIONE BOTS' : waiting > 0 ? `ESPERANDO ${waiting} FICAR PRONTO` : net.isHost ? 'TUDO PRONTO! INICIE A PARTIDA' : 'ESPERANDO O ANFITRIÃO INICIAR',
+        net.isHosting && total < 2 ? 'NÃO FECHE ESTA ABA: A SALA ESTÁ AQUI'
+          : total < 2 ? 'ESPERANDO JOGADORES OU ADICIONE BOTS' : waiting > 0 ? `ESPERANDO ${waiting} FICAR PRONTO` : net.isHost ? 'TUDO PRONTO! INICIE A PARTIDA' : 'ESPERANDO O ANFITRIÃO INICIAR',
       );
     }
     this.lastPhase = l.phase;

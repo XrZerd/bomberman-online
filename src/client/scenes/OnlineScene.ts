@@ -38,14 +38,15 @@ export class OnlineScene extends Phaser.Scene {
           onLeft: () => this.cycleColor(-1),
           onRight: () => this.cycleColor(1),
         },
-        { label: 'CRIAR SALA', labelStyle: 'big-green', onSelect: () => void this.create_() },
+        { label: 'HOSPEDAR SALA', labelStyle: 'big-green', onSelect: () => void this.create_('host') },
+        { label: 'SALA NO SERVIDOR', onSelect: () => void this.create_('server') },
         { label: 'ENTRAR EM SALA', onSelect: () => void this.join() },
         { label: 'VOLTAR', onSelect: () => this.back() },
       ],
       { x: 20, y: 32, width: 216, valueWidth: 92, onBack: () => this.back() },
     );
     this.status = pixelText(this, 128, 160, '', 'small').setOrigin(0.5);
-    this.setStatus('CRIE UMA SALA E PASSE O CÓDIGO', 'small');
+    this.setStatus('HOSPEDAR: A SALA RODA NO SEU PC', 'small');
     void this.resume();
   }
 
@@ -79,9 +80,9 @@ export class OnlineScene extends Phaser.Scene {
     this.menu.refresh();
   }
 
-  private async create_(): Promise<void> {
+  private async create_(where: 'host' | 'server'): Promise<void> {
     if (this.busy) return;
-    await this.attempt(() => net.createRoom(settings.playerName, match.config.colorIndex));
+    await this.attempt(() => net.createRoom(settings.playerName, match.config.colorIndex, where));
   }
 
   private async join(): Promise<void> {

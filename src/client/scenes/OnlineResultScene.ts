@@ -62,6 +62,10 @@ export class OnlineResultScene extends Phaser.Scene {
     );
     const refreshInfo = () => setPixelText(info, net.isHost ? '' : 'ESPERANDO O ANFITRIÃO');
     refreshInfo();
+    net.onLost(this, () => {
+      playSfx('error');
+      goTo(this, 'Online');
+    });
     net.onLobby(this, (l) => {
       if (l.phase === 'lobby') goTo(this, 'Lobby');
       refreshInfo();
