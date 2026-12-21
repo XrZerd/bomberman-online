@@ -1,0 +1,33 @@
+{
+  "name": "bomberman-online",
+  "version": "0.1.0",
+  "description": "Jogo 2D de arena com bombas, estilo 16 bits, com multiplayer online",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/XrZerd/bomberman-online.git"
+  },
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/XrZerd/bomberman-online/issues"
+  },
+  "homepage": "https://github.com/XrZerd/bomberman-online#readme",
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "phaser": "^3.90.0"
+  },
+  "private": true
+}

@@ -1,0 +1,176 @@
+/** Tipos centrais da simulação. Sem dependências de Phaser ou de rede. */
+
+export type Dir = 'up' | 'down' | 'left' | 'right';
+
+export const DIRS: readonly Dir[] = ['up', 'down', 'left', 'right'];
+
+export const DIR_VEC: Record<Dir, { x: number; y: number }> = {
+  up: { x: 0, y: -1 },
+  down: { x: 0, y: 1 },
+  left: { x: -1, y: 0 },
+  right: { x: 1, y: 0 },
+};
+
+export const OPPOSITE: Record<Dir, Dir> = { up: 'down', down: 'up', left: 'right', right: 'left' };
+
+/** Bits usados para descrever as ligações de uma célula de chama. */
+export const DIR_BIT: Record<Dir, number> = { up: 1, down: 2, left: 4, right: 8 };
+
+export enum Tile {
+  Floor = 0,
+  /** Indestrutível (bordas e pilares). */
+  Wall = 1,
+  /** Destrutível. */
+  Block = 2,
+}
+
+export type ItemType =
+  | 'bombUp'
+  | 'fireUp'
+  | 'fullFire'
+  | 'speedUp'
+  | 'kick'
+  | 'glove'
+  | 'remote'
+  | 'lineBomb'
+  | 'pierce'
+  | 'vest'
+  | 'skull';
+
+export type Disease = 'slow' | 'fast' | 'reverse' | 'diarrhea' | 'constipation' | 'shortFuse';
+
+export interface PlayerInput {
+  dir: Dir | null;
+  /** Verdadeiro apenas no tick em que o botão foi pressionado. */
+  bomb: boolean;
+  /** Verdadeiro apenas no tick em que o botão foi pressionado. */
+  action: boolean;
+}
+
+export const NO_INPUT: PlayerInput = { dir: null, bomb: false, action: false };
+
+export interface Stats {
+  maxBombs: number;
+  fire: number;
+  speedLevel: number;
+  kick: boolean;
+  glove: boolean;
+  remote: boolean;
+  lineBomb: boolean;
+  pierce: boolean;
+}
+
+export interface Player {
+  id: number;
+  colorIndex: number;
+  isBot: boolean;
+  /** Centro do jogador em unidades de célula (célula c vai de c a c+1). */
+  x: number;
+  y: number;
+  facing: Dir;
+  moving: boolean;
+  alive: boolean;
+  /** > 0 enquanto a animação de morte acontece. */
+  dyingTimer: number;
+  stats: Stats;
+  vestTimer: number;
+  disease: Disease | null;
+  diseaseTimer: number;
+}
+
+export interface BombSlide {
+  dir: Dir;
+  progress: number;
+}
+
+export interface BombFlight {
+  dir: Dir;
+  /** Saltos de célula ainda restantes, incluindo o atual. */
+  hopsLeft: number;
+  totalHops: number;
+  hopsDone: number;
+  /** Progresso do salto atual, 0..1. */
+  progress: number;
+}
+
+export interface Bomb {
+  id: number;
+  owner: number;
+  x: number;
+  y: number;
+  timer: number;
+  fire: number;
+  pierce: boolean;
+  remote: boolean;
+  /** Jogadores que ainda estão sobre a bomba e podem sair dela. */
+  passable: number[];
+  slide: BombSlide | null;
+  flight: BombFlight | null;
+}
+
+export interface Flame {
+  x: number;
+  y: number;
+  timer: number;
+  /** Bits DIR_BIT indicando para onde a chama se conecta. */
+  mask: number;
+  center: boolean;
+}
+
+export interface BreakingBlock {
+  x: number;
+  y: number;
+  timer: number;
+}
+
+export interface ItemDrop {
+  id: number;
+  x: number;
+  y: number;
+  type: ItemType;
+  /** Tempo em que o item ainda ignora chamas (logo após surgir). */
+  protect: number;
+}
+
+export type GameEvent =
+  | { type: 'bombPlaced'; x: number; y: number; owner: number }
+  | { type: 'explosion'; x: number; y: number }
+  | { type: 'blockBroken'; x: number; y: number }
+  | { type: 'itemRevealed'; x: number; y: number; item: ItemType }
+  | { type: 'itemCollected'; player: number; item: ItemType; disease?: Disease }
+  | { type: 'itemBurned'; x: number; y: number }
+  | { type: 'playerDied'; player: number }
+  | { type: 'bombKicked'; x: number; y: number }
+  | { type: 'bombThrown'; x: number; y: number }
+  | { type: 'bombLanded'; x: number; y: number }
+  | { type: 'pressureBlock'; x: number; y: number }
+  | { type: 'hurryUp' }
+  | { type: 'roundEnd'; winner: number | null };
+
+export type Phase = 'playing' | 'ended';
+
+export interface GameState {
+  width: number;
+  height: number;
+  stageId: string;
+  tiles: Tile[];
+  /** Item escondido em cada célula (índice y*width+x), revelado quando o bloco quebra. */
+  hidden: (ItemType | null)[];
+  players: Player[];
+  bombs: Bomb[];
+  flames: Flame[];
+  breaking: BreakingBlock[];
+  items: ItemDrop[];
+  /** Tempo restante do round em segundos. */
+  timeLeft: number;
+  tick: number;
+  phase: Phase;
+  /** Id do vencedor, ou null para empate. Válido quando phase === 'ended'. */
+  winner: number | null;
+  rng: number;
+  nextId: number;
+  pressureIndex: number;
+  pressureTimer: number;
+  hurryAnnounced: boolean;
+  events: GameEvent[];
+}

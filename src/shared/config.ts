@@ -1,0 +1,78 @@
+/** Regras e limites configuráveis da partida. */
+
+export const TICK_RATE = 60;
+export const DT = 1 / TICK_RATE;
+
+export const ARENA_WIDTH = 15;
+export const ARENA_HEIGHT = 13;
+
+export interface StatLimits {
+  maxBombs: number;
+  maxFire: number;
+  maxSpeedLevel: number;
+}
+
+export interface GameRules {
+  /** Segundos até a bomba explodir. */
+  fuseTime: number;
+  shortFuseTime: number;
+  /** Duração das chamas na tela. */
+  flameTime: number;
+  /** Duração da animação de quebra do bloco antes de revelar o item. */
+  blockBreakTime: number;
+  /** Velocidade base em células por segundo. */
+  baseSpeed: number;
+  /** Ganho de velocidade por nível de Speed Up. */
+  speedStep: number;
+  startBombs: number;
+  startFire: number;
+  startSpeedLevel: number;
+  limits: StatLimits;
+  /** Duração do round em segundos. */
+  roundTime: number;
+  /** Com quanto tempo restante os blocos de pressão começam a cair. */
+  pressureStartsAt: number;
+  pressureInterval: number;
+  /** Velocidade das bombas chutadas (células/s). */
+  kickSpeed: number;
+  /** Distância do arremesso da luva em células. */
+  throwDistance: number;
+  /** Segundos por célula durante o voo. */
+  throwHopTime: number;
+  dyingTime: number;
+  vestTime: number;
+  diseaseTime: number;
+  /** Tolerância para contornar quinas (fração de célula). */
+  cornerAssist: number;
+}
+
+export const DEFAULT_RULES: GameRules = {
+  fuseTime: 2.5,
+  shortFuseTime: 1.0,
+  flameTime: 0.5,
+  blockBreakTime: 0.5,
+  baseSpeed: 3.4,
+  speedStep: 0.5,
+  startBombs: 1,
+  startFire: 2,
+  startSpeedLevel: 0,
+  limits: { maxBombs: 8, maxFire: 8, maxSpeedLevel: 6 },
+  roundTime: 180,
+  pressureStartsAt: 60,
+  pressureInterval: 0.35,
+  kickSpeed: 9,
+  throwDistance: 4,
+  throwHopTime: 0.09,
+  dyingTime: 1.1,
+  vestTime: 10,
+  diseaseTime: 12,
+  cornerAssist: 0.42,
+};
+
+export function withRules(overrides: Partial<GameRules>): GameRules {
+  return {
+    ...DEFAULT_RULES,
+    ...overrides,
+    limits: { ...DEFAULT_RULES.limits, ...(overrides.limits ?? {}) },
+  };
+}
