@@ -45,7 +45,7 @@ export class OnlineScene extends Phaser.Scene {
       ],
       { x: 20, y: 32, width: 216, valueWidth: 92, onBack: () => this.back() },
     );
-    this.status = pixelText(this, 128, 160, '', 'small').setOrigin(0.5);
+    this.status = pixelText(this, 128, 180, '', 'small').setOrigin(0.5);
     this.setStatus('HOSPEDAR: A SALA RODA NO SEU PC', 'small');
     void this.resume();
   }

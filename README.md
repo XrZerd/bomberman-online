@@ -106,3 +106,9 @@ references/      Imagens de referência (somente estudo, não são assets)
 ```
 
 Mais detalhes em [DEVELOPMENT.md](DEVELOPMENT.md) e na pasta [docs/](docs/).
+
+### Versão publicada
+
+O cliente está em <https://xrzerd.github.io/bomberman-online/>. Lá funciona o modo
+**Hospedar sala** (P2P); "Sala no servidor" exige rodar o servidor Node em algum lugar.
+Para republicar depois de mudanças: `npm run deploy:pages` (envia o build ao ramo `gh-pages`).

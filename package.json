@@ -12,7 +12,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "server": "tsx src/server/index.ts",
-    "server:watch": "tsx watch src/server/index.ts"
+    "server:watch": "tsx watch src/server/index.ts",
+    "deploy:pages": "sh scripts/deploy-pages.sh"
   },
   "repository": {
     "type": "git",
