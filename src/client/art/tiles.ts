@@ -1,5 +1,6 @@
 import type { StageTheme } from '../../shared';
 import { hash, mix, OUTLINE, Px } from './pixel';
+import { canal, factory, forest, trench } from './themesExtra';
 
 /** Tiles 16x16 de cada cenário: chão, chão sombreado, parede fixa, bloco destrutível e quebra. */
 
@@ -156,20 +157,29 @@ function breakFrames(block: Px): Px[] {
 export function buildTheme(theme: StageTheme): ThemeTiles {
   if (theme === 'ice') return ice();
   if (theme === 'garden') return garden();
+  if (theme === 'canal') return canal(bevel, breakFrames);
+  if (theme === 'trench') return trench(bevel, breakFrames);
+  if (theme === 'factory') return factory(bevel, breakFrames);
+  if (theme === 'forest') return forest(bevel, breakFrames);
   return classic();
 }
 
 /** Miniatura do cenário usada na seleção de fases. */
-export function stageThumb(theme: ThemeTiles, tiles: number[], w: number, h: number, cell = 6): Px {
+/** Cores do piso especial na miniatura da arena (índice = Floor). */
+const FLOOR_DOT = [-1, 0x100820, 0x8a1c14, 0xf0c020, 0xf0c020, 0xf0c020, 0xf0c020, 0x10182c];
+
+export function stageThumb(theme: ThemeTiles, tiles: number[], w: number, h: number, cell = 6, floor: number[] = []): Px {
   const p = new Px(w * cell, h * cell);
   const sample = (src: Px, x: number, y: number) => src.get(Math.floor((x * 16) / cell), Math.floor((y * 16) / cell));
   for (let cy = 0; cy < h; cy++) for (let cx = 0; cx < w; cx++) {
     const t = tiles[cy * w + cx];
     const border = cx === 0 || cy === 0 || cx === w - 1 || cy === h - 1;
     const src = t === 1 ? (border ? theme.wall : theme.pillar) : t === 2 ? theme.block : theme.floor[0];
+    const dot = t === 3 ? 0xe02838 : (FLOOR_DOT[floor[cy * w + cx] ?? 0] ?? -1);
     for (let y = 0; y < cell; y++) for (let x = 0; x < cell; x++) {
       const c = sample(src, x, y);
-      p.set(cx * cell + x, cy * cell + y, c >= 0 ? c : theme.floor[0].get(0, 0));
+      const inner = x > 0 && y > 0 && x < cell - 1 && y < cell - 1;
+      p.set(cx * cell + x, cy * cell + y, dot >= 0 && (inner || t === 3) ? dot : c >= 0 ? c : theme.floor[0].get(0, 0));
     }
   }
   return p;

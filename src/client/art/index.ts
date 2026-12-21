@@ -6,9 +6,10 @@ import { bombFrames, BombKind, flameFrame, itemFrames, puffFrames } from './obje
 import { addFrames, addImage, Px } from './pixel';
 import { boardPx, cityPx, cloudPx, concretePx, hudBarPx, hudBoxPx, logoPx, skyPx, statusBarPx } from './scenery';
 import { buildTheme } from './tiles';
+import { beltFrames, bumperPx, fuseFrames, tunnelPx, warpFrames } from './floorArt';
 
 export const ITEM_TYPES: ItemType[] = ['bombUp', 'fireUp', 'fullFire', 'speedUp', 'kick', 'glove', 'remote', 'lineBomb', 'pierce', 'vest', 'skull'];
-export const THEMES: StageTheme[] = ['classic', 'ice', 'garden'];
+export const THEMES: StageTheme[] = ['classic', 'ice', 'canal', 'trench', 'garden', 'factory', 'forest'];
 export const FLAME_FRAMES = 5;
 
 export function flameFrameIndex(mask: number, center: boolean, frame: number): number {
@@ -44,6 +45,17 @@ export function registerArt(scene: Phaser.Scene): void {
     addImage(tx, `${theme}-block`, t.block);
     addFrames(tx, `${theme}-break`, t.breakFrames);
   }
+
+  addFrames(tx, 'warp', warpFrames(0xd8f0ff));
+  addFrames(tx, 'fuse', fuseFrames());
+  addFrames(tx, 'belt', beltFrames());
+  addImage(tx, 'tunnel', tunnelPx());
+  addImage(tx, 'bumper', bumperPx());
+  const anim = (key: string, frames: number, rate: number) => {
+    if (!scene.anims.exists(key)) scene.anims.create({ key, frames: scene.anims.generateFrameNumbers(key, { start: 0, end: frames - 1 }), frameRate: rate, repeat: -1 });
+  };
+  anim('warp', 4, 6);
+  anim('belt', 4, 10);
 
   for (const kind of ['normal', 'remote', 'pierce'] as BombKind[]) {
     addFrames(tx, `bomb-${kind}`, bombFrames(kind));

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { Bomb, DEFAULT_RULES, DIR_VEC, GameEvent, GameRules, GameState, getStage, Player, StageTheme, Tile } from '../../shared';
+import { BELT_DIR, Bomb, DEFAULT_RULES, DIR_VEC, Floor, GameEvent, GameRules, GameState, getStage, Player, StageTheme, Tile } from '../../shared';
 import { BOMBER_FRAMES } from '../art/characters';
 import { flameFrameIndex, FLAME_FRAMES } from '../art';
 import { pixelText, setPixelText } from '../art/font';
@@ -8,7 +8,7 @@ export const CELL = 16;
 export const ARENA_X = 8;
 export const ARENA_Y = 24;
 
-const DEPTH = { floor: 0, wall: 1, shadow: 2, item: 3, bomb: 4, flame: 5, actor: 10, fx: 400 };
+const DEPTH = { floor: 0, floorFx: 0.5, wall: 1, shadow: 2, item: 3, bomb: 4, flame: 5, actor: 10, fx: 400 };
 
 const DISEASE_NAMES: Record<string, string> = {
   slow: 'LENTO', fast: 'VELOZ', reverse: 'INVERTIDO', diarrhea: 'BOMBAS!', constipation: 'SEM BOMBA', shortFuse: 'PAVIO CURTO',
@@ -47,6 +47,7 @@ export class ArenaView {
         this.solids.push(null);
       }
     }
+    this.addFloorFeatures(state);
     this.lastTiles = state.tiles.map(() => -1 as Tile);
     this.syncTiles(state);
     for (const p of state.players) {
@@ -59,7 +60,32 @@ export class ArenaView {
     this.update(state, 0);
   }
 
+  /** Piso especial: buracos, trincheira, esteiras e túneis (fixos durante o round). */
+  private addFloorFeatures(state: GameState): void {
+    const at = (x: number, y: number) => (x >= 0 && y >= 0 && x < state.width && y < state.height ? state.floor[y * state.width + x] : Floor.Plain);
+    const ANGLE: Record<string, number> = { right: 0, down: 90, left: 180, up: -90 };
+    for (let y = 0; y < state.height; y++) {
+      for (let x = 0; x < state.width; x++) {
+        const f = at(x, y);
+        const cx = ARENA_X + x * CELL + 8;
+        const cy = ARENA_Y + y * CELL + 8;
+        if (f === Floor.Warp) this.scene.add.sprite(cx, cy, 'warp', 0).setDepth(DEPTH.floorFx).play('warp');
+        else if (f === Floor.Fuse) {
+          const mask = (at(x, y - 1) === Floor.Fuse ? 1 : 0) | (at(x, y + 1) === Floor.Fuse ? 2 : 0) |
+            (at(x - 1, y) === Floor.Fuse ? 4 : 0) | (at(x + 1, y) === Floor.Fuse ? 8 : 0);
+          this.scene.add.image(cx, cy, 'fuse', mask).setDepth(DEPTH.floorFx);
+        } else if (BELT_DIR[f]) {
+          this.scene.add.sprite(cx, cy, 'belt', 0).setDepth(DEPTH.floorFx).setAngle(ANGLE[BELT_DIR[f]!]).play('belt');
+        } else if (f === Floor.Tunnel) {
+          const side = x === 0 || x === state.width - 1 ? 90 : 0;
+          this.scene.add.image(cx, cy, 'tunnel').setDepth(DEPTH.floorFx).setAngle(side);
+        }
+      }
+    }
+  }
+
   private solidKey(state: GameState, x: number, y: number, t: Tile): string | null {
+    if (t === Tile.Bumper) return 'bumper';
     if (t === Tile.Block) return `${this.theme}-block`;
     if (t === Tile.Wall) {
       const border = x === 0 || y === 0 || x === state.width - 1 || y === state.height - 1;
@@ -102,6 +128,11 @@ export class ArenaView {
       }
       if (e.type === 'itemBurned' || e.type === 'playerDied') this.puff(e.type === 'itemBurned' ? e.x + 0.5 : NaN, e.type === 'itemBurned' ? e.y + 0.5 : NaN);
       if (e.type === 'explosion') this.scene.cameras.main.shake(90, 0.004);
+      if (e.type === 'warped') this.puff(e.x, e.y);
+      if (e.type === 'bombBounced') {
+        const m = this.solids.find((_s, i) => state.tiles[i] === Tile.Bumper && Math.abs((i % state.width) - e.x) + Math.abs(Math.floor(i / state.width) - e.y) <= 1);
+        if (m) this.scene.tweens.add({ targets: m, scaleY: 0.8, duration: 70, yoyo: true });
+      }
     }
   }
 

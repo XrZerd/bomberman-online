@@ -59,7 +59,7 @@ export interface LobbyState {
 export type Snapshot = Omit<GameState, 'hidden' | 'events'>;
 
 /** Snapshot de rede: o mapa de tiles só vai quando muda; números com 3 casas decimais. */
-export type NetSnapshot = Omit<Snapshot, 'tiles'> & { tiles?: Snapshot['tiles'] };
+export type NetSnapshot = Omit<Snapshot, 'tiles' | 'floor'> & { tiles?: Snapshot['tiles'] };
 
 export interface SnapshotMessage {
   state: NetSnapshot;
@@ -146,7 +146,8 @@ function round3(v: unknown): unknown {
 
 /** Snapshot compacto para a rede. `withTiles` = incluir o mapa (mudou desde o último envio). */
 export function toNetSnapshot(state: GameState, withTiles: boolean): NetSnapshot {
-  const { hidden, events, tiles, ...rest } = state;
+  // O piso é fixo no round: vai só no roundStart.
+  const { hidden, events, tiles, floor, ...rest } = state;
   const out = round3(rest) as NetSnapshot;
   if (withTiles) out.tiles = tiles.slice();
   return out;
@@ -154,7 +155,7 @@ export function toNetSnapshot(state: GameState, withTiles: boolean): NetSnapshot
 
 /** Junta um snapshot de rede ao anterior (reaproveitando o mapa se não veio). */
 export function mergeSnapshot(prev: Snapshot, net: NetSnapshot): Snapshot {
-  return { ...net, tiles: net.tiles ?? prev.tiles };
+  return { ...net, tiles: net.tiles ?? prev.tiles, floor: prev.floor };
 }
 
 /** Reconstrói um GameState renderizável a partir de um snapshot. */

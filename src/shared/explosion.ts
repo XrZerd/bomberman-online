@@ -36,7 +36,7 @@ export function computeBlast(state: GameState, x: number, y: number, fire: numbe
       const cx = x + v.x * i;
       const cy = y + v.y * i;
       const t = tileAt(state, cx, cy);
-      if (t === Tile.Wall) break;
+      if (t === Tile.Wall || t === Tile.Bumper) break;
       if (t === Tile.Block) {
         if (!blocks.some((b) => b.x === cx && b.y === cy)) blocks.push({ x: cx, y: cy });
         if (!pierce) break;

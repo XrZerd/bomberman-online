@@ -1,7 +1,7 @@
 import { DT, GameRules } from './config';
 import { bombAt, idx, isSolid, itemAt, tileAt } from './grid';
 import { computeBlast } from './explosion';
-import { Bomb, DIR_VEC, Dir, GameState, Player, Tile } from './types';
+import { BELT_DIR, Bomb, DIR_VEC, Dir, Floor, GameState, OPPOSITE, Player, Tile } from './types';
 
 export function activeBombCount(state: GameState, playerId: number): number {
   return state.bombs.filter((b) => b.owner === playerId).length;
@@ -63,7 +63,9 @@ export function placeLine(state: GameState, player: Player, fromX: number, fromY
 export function kickBomb(state: GameState, bomb: Bomb, dir: Dir): boolean {
   if (bomb.slide || bomb.flight) return false;
   const v = DIR_VEC[dir];
-  if (!canSlideInto(state, bomb, bomb.x + v.x, bomb.y + v.y)) return false;
+  // Encostada num cogumelo, a bomba chutada volta (o rebote é tratado no movimento).
+  const againstBumper = tileAt(state, bomb.x + v.x, bomb.y + v.y) === Tile.Bumper;
+  if (!againstBumper && !canSlideInto(state, bomb, bomb.x + v.x, bomb.y + v.y)) return false;
   bomb.slide = { dir, progress: 0 };
   state.events.push({ type: 'bombKicked', x: bomb.x, y: bomb.y });
   return true;
@@ -113,7 +115,12 @@ export function updateBombMotion(state: GameState, rules: GameRules): void {
             tileAt(state, bomb.x, bomb.y) === Tile.Floor &&
             !state.breaking.some((b) => b.x === bomb.x && b.y === bomb.y) &&
             !state.bombs.some((o) => o !== bomb && !o.flight && o.x === bomb.x && o.y === bomb.y);
-          if (landingFree) {
+          if (tileAt(state, bomb.x, bomb.y) === Tile.Bumper) {
+            // Cogumelo: a bomba quica mais longe.
+            f.hopsLeft = 2;
+            f.totalHops += 2;
+            state.events.push({ type: 'bombBounced', x: bomb.x, y: bomb.y });
+          } else if (landingFree) {
             bomb.flight = null;
             bomb.passable = playersOverlapping(state, bomb.x, bomb.y);
             state.events.push({ type: 'bombLanded', x: bomb.x, y: bomb.y });
@@ -126,14 +133,25 @@ export function updateBombMotion(state: GameState, rules: GameRules): void {
       }
       continue;
     }
+    // Esteira: bomba parada sobre ela anda uma célula por vez.
+    if (!bomb.slide) {
+      const belt = BELT_DIR[state.floor[bomb.y * state.width + bomb.x] ?? Floor.Plain];
+      if (belt) {
+        const bv = DIR_VEC[belt];
+        if (canSlideInto(state, bomb, bomb.x + bv.x, bomb.y + bv.y)) bomb.slide = { dir: belt, progress: 0, belt: true };
+      }
+    }
     if (bomb.slide) {
       const s = bomb.slide;
-      const v = DIR_VEC[s.dir];
+      let v = DIR_VEC[s.dir];
       if (s.progress === 0 && !canSlideInto(state, bomb, bomb.x + v.x, bomb.y + v.y)) {
-        bomb.slide = null;
-        continue;
+        if (!bounceOffBumper(state, bomb)) {
+          bomb.slide = null;
+          continue;
+        }
+        v = DIR_VEC[s.dir];
       }
-      s.progress += rules.kickSpeed * DT;
+      s.progress += (s.belt ? rules.beltSpeed : rules.kickSpeed) * DT;
       if (s.progress >= 1) {
         bomb.x += v.x;
         bomb.y += v.y;
@@ -142,10 +160,25 @@ export function updateBombMotion(state: GameState, rules: GameRules): void {
           const p = state.players.find((pl) => pl.id === id);
           return p !== undefined && overlapsCell(p, bomb.x, bomb.y);
         });
-        if (!canSlideInto(state, bomb, bomb.x + v.x, bomb.y + v.y)) bomb.slide = null;
+        if (s.belt) bomb.slide = null;
+        else if (!canSlideInto(state, bomb, bomb.x + v.x, bomb.y + v.y) && !bounceOffBumper(state, bomb)) bomb.slide = null;
       }
     }
   }
+}
+
+/** Bomba chutada que encontra um cogumelo volta na direção oposta (se houver espaço). */
+function bounceOffBumper(state: GameState, bomb: Bomb): boolean {
+  const s = bomb.slide;
+  if (!s || s.belt) return false;
+  const v = DIR_VEC[s.dir];
+  if (tileAt(state, bomb.x + v.x, bomb.y + v.y) !== Tile.Bumper) return false;
+  const back = OPPOSITE[s.dir];
+  const bv = DIR_VEC[back];
+  if (!canSlideInto(state, bomb, bomb.x + bv.x, bomb.y + bv.y)) return false;
+  s.dir = back;
+  state.events.push({ type: 'bombBounced', x: bomb.x, y: bomb.y });
+  return true;
 }
 
 /** Atualiza a lista de jogadores que ainda podem atravessar cada bomba. */

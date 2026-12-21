@@ -15,6 +15,7 @@ export class StageScene extends Phaser.Scene {
   private thumb!: Phaser.GameObjects.Image;
   private nameText!: Phaser.GameObjects.BitmapText;
   private numText!: Phaser.GameObjects.BitmapText;
+  private hintText!: Phaser.GameObjects.BitmapText;
 
   constructor() {
     super('Stage');
@@ -31,7 +32,7 @@ export class StageScene extends Phaser.Scene {
       const key = `thumb-${stage.id}`;
       if (!this.textures.exists(key)) {
         const arena = generateArena(stage, { rng: 1234 + i });
-        addImage(this.textures, key, stageThumb(buildTheme(stage.theme), arena.tiles, 15, 13, 6));
+        addImage(this.textures, key, stageThumb(buildTheme(stage.theme), arena.tiles, 15, 13, 6, arena.floor));
       }
     });
     this.thumb = this.add.image(26, 40, `thumb-${STAGES[0].id}`).setOrigin(0);
@@ -41,7 +42,8 @@ export class StageScene extends Phaser.Scene {
     left.on('pointerdown', () => this.change(-1));
     right.on('pointerdown', () => this.change(1));
     this.numText = pixelText(this, 176, 74, '1', 'big-white').setOrigin(0.5).setScale(2);
-    this.nameText = pixelText(this, 128, 154, '', 'big-white').setOrigin(0.5);
+    this.nameText = pixelText(this, 128, 144, '', 'big-white').setOrigin(0.5);
+    this.hintText = pixelText(this, 128, 158, '', 'small').setOrigin(0.5);
     const go = pixelText(this, 176, 110, 'JOGAR!', 'big-green').setOrigin(0.5).setInteractive({ useHandCursor: true });
     this.tweens.add({ targets: go, scale: 1.1, duration: 400, yoyo: true, repeat: -1 });
     go.on('pointerdown', () => this.confirm());
@@ -71,6 +73,7 @@ export class StageScene extends Phaser.Scene {
     this.thumb.setTexture(`thumb-${s.id}`);
     setPixelText(this.numText, String(this.index + 1));
     setPixelText(this.nameText, s.name);
+    setPixelText(this.hintText, s.hint);
     match.config.stageId = s.id;
   }
 

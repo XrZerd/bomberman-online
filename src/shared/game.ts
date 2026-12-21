@@ -12,6 +12,7 @@ import {
 } from './bombs';
 import { ARENA_HEIGHT, ARENA_WIDTH, DEFAULT_RULES, DT, GameRules } from './config';
 import { bombAt, cellOf, idx, itemAt } from './grid';
+import { applyWarp, beltUnder, updateFuses } from './floor';
 import { movePlayer } from './movement';
 import { generateArena, getStage, SPAWNS } from './stages';
 import { applyItem, canPlaceBombs, effectiveSpeed, initialStats } from './stats';
@@ -50,6 +51,7 @@ export function createGame(opts: GameOptions): GameState {
       vestTimer: 0,
       disease: null,
       diseaseTimer: 0,
+      warpLock: -1,
     };
   });
   return {
@@ -57,6 +59,8 @@ export function createGame(opts: GameOptions): GameState {
     height: ARENA_HEIGHT,
     stageId: opts.stageId,
     tiles: arena.tiles,
+    floor: arena.floor,
+    fuses: [],
     hidden: arena.hidden,
     players,
     bombs: [],
@@ -152,6 +156,12 @@ function handleMovement(state: GameState, player: Player, dir: Dir | null, rules
   }
 }
 
+/** Esteira empurra o jogador (mesma regra usada na predição do cliente). */
+export function applyBelt(state: GameState, player: Player, rules: GameRules): void {
+  const belt = beltUnder(state, player);
+  if (belt) movePlayer(state, player, belt, rules.beltSpeed * DT, rules);
+}
+
 function collectItems(state: GameState, player: Player, rules: GameRules): void {
   const cell = cellOf(player);
   const item = itemAt(state, cell.x, cell.y);
@@ -216,6 +226,8 @@ export function step(state: GameState, inputs: Record<number, PlayerInput>, rule
     const input = applyDisease(player, inputs[player.id] ?? NO_INPUT);
     handleActions(state, player, input, rules);
     handleMovement(state, player, input.dir, rules);
+    applyBelt(state, player, rules);
+    applyWarp(state, player);
     collectItems(state, player, rules);
     if (player.vestTimer > 0) player.vestTimer = Math.max(0, player.vestTimer - DT);
     if (player.disease) {
@@ -230,6 +242,7 @@ export function step(state: GameState, inputs: Record<number, PlayerInput>, rule
   updatePassable(state);
   updateBombMotion(state, rules);
   detonate(state, [...tickBombTimers(state), ...bombsInFlames(state)], rules);
+  updateFuses(state, rules);
 
   for (let i = state.flames.length - 1; i >= 0; i--) {
     state.flames[i].timer -= DT;

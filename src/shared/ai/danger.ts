@@ -1,5 +1,6 @@
+import { DEFAULT_RULES } from '../config';
 import { computeBlast } from '../explosion';
-import { Bomb, GameState } from '../types';
+import { Bomb, DIRS, DIR_VEC, Floor, GameState } from '../types';
 
 /** Tempo considerado para bombas remotas (podem ser detonadas a qualquer momento). */
 const REMOTE_ASSUMED = 0.4;
@@ -42,5 +43,33 @@ export function computeDanger(state: GameState, extraBombs: Bomb[] = []): Float3
       if (tb < danger[k]) danger[k] = tb;
     }
   }
+  spreadAlongFuses(state, danger);
   return danger;
+}
+
+/** Trincheira: fogo que chega a um trecho corre pelo anel; o perigo se propaga com o atraso do pavio. */
+function spreadAlongFuses(state: GameState, danger: Float32Array): void {
+  if (!state.floor.includes(Floor.Fuse)) return;
+  const step = DEFAULT_RULES.fuseStep;
+  const cooling = new Set(state.fuses.filter((f) => f.next < 0).map((f) => f.i));
+  const queue: number[] = [];
+  state.floor.forEach((f, i) => {
+    if (f === Floor.Fuse && danger[i] !== Infinity && !cooling.has(i)) queue.push(i);
+  });
+  for (let qi = 0; qi < queue.length; qi++) {
+    const i = queue[qi];
+    const x = i % state.width;
+    const y = Math.floor(i / state.width);
+    for (const d of DIRS) {
+      const nx = x + DIR_VEC[d].x;
+      const ny = y + DIR_VEC[d].y;
+      const ni = ny * state.width + nx;
+      if (state.floor[ni] !== Floor.Fuse || cooling.has(ni)) continue;
+      const t = danger[i] + step;
+      if (t < danger[ni]) {
+        danger[ni] = t;
+        queue.push(ni);
+      }
+    }
+  }
 }

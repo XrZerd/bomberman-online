@@ -69,7 +69,7 @@ function noise(start: number, dur: number, vol: number, filterFreq: number, endF
   src.stop(start + dur + 0.05);
 }
 
-export type Sfx = 'move' | 'select' | 'back' | 'error' | 'place' | 'explode' | 'item' | 'die' | 'kick' | 'throw' | 'hurry' | 'win' | 'lose' | 'pressure' | 'pause' | 'skull';
+export type Sfx = 'move' | 'select' | 'back' | 'error' | 'place' | 'explode' | 'item' | 'die' | 'kick' | 'throw' | 'hurry' | 'win' | 'lose' | 'pressure' | 'pause' | 'skull' | 'warp' | 'fuse' | 'bounce';
 
 export function playSfx(name: Sfx): void {
   const c = audio();
@@ -121,6 +121,17 @@ export function playSfx(name: Sfx): void {
       break;
     case 'pressure':
       noise(t, 0.15, 0.5, 900, 200);
+      break;
+    case 'warp':
+      tone('sine', 300, 1400, t, 0.18, 0.35, sfxGain);
+      tone('sine', 1400, 500, t + 0.18, 0.14, 0.25, sfxGain);
+      break;
+    case 'fuse':
+      noise(t, 0.6, 0.35, 5000, 1500);
+      break;
+    case 'bounce':
+      tone('square', 200, 500, t, 0.05, 0.3, sfxGain);
+      tone('square', 500, 260, t + 0.05, 0.06, 0.25, sfxGain);
       break;
     case 'win':
       [523, 659, 784, 1046, 784, 1046].forEach((f, i) => tone('square', f, f, t + i * 0.11, i === 5 ? 0.4 : 0.1, 0.32, sfxGain));

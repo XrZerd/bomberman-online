@@ -1,4 +1,5 @@
 import { DEFAULT_RULES, DT, GameRules } from '../config';
+import { applyBelt } from '../game';
 import { movePlayer } from '../movement';
 import { effectiveSpeed } from '../stats';
 import { Dir, GameState, OPPOSITE, Player } from '../types';
@@ -15,9 +16,11 @@ export function predictPlayer(state: GameState, playerId: number, pendingDirs: (
   for (const raw of pendingDirs) {
     const dir = raw && p.disease === 'reverse' ? OPPOSITE[raw] : raw;
     p.moving = false;
-    if (!dir) continue;
-    p.facing = dir;
-    p.moving = movePlayer(state, p, dir, effectiveSpeed(p, rules) * DT, rules).moved;
+    if (dir) {
+      p.facing = dir;
+      p.moving = movePlayer(state, p, dir, effectiveSpeed(p, rules) * DT, rules).moved;
+    }
+    applyBelt(state, p, rules);
   }
   return p;
 }

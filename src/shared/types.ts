@@ -22,6 +22,38 @@ export enum Tile {
   Wall = 1,
   /** Destrutível. */
   Block = 2,
+  /** Cogumelo: indestrutível, rebate bombas chutadas e faz bombas arremessadas quicarem. */
+  Bumper = 3,
+}
+
+/** Mecânicas de piso de cada célula (fixas durante o round). */
+export enum Floor {
+  Plain = 0,
+  /** Buraco de teletransporte: leva a outro buraco sorteado. */
+  Warp = 1,
+  /** Trincheira-pavio: o fogo corre por ela inteira. */
+  Fuse = 2,
+  BeltUp = 3,
+  BeltDown = 4,
+  BeltLeft = 5,
+  BeltRight = 6,
+  /** Túnel na borda: sai do outro lado da arena. */
+  Tunnel = 7,
+}
+
+export const BELT_DIR: Partial<Record<Floor, Dir>> = {
+  [Floor.BeltUp]: 'up',
+  [Floor.BeltDown]: 'down',
+  [Floor.BeltLeft]: 'left',
+  [Floor.BeltRight]: 'right',
+};
+
+/** Trecho de trincheira aceso: espalha o fogo aos vizinhos e não reacende durante o resfriamento. */
+export interface FuseCell {
+  i: number;
+  /** Segundos até espalhar (negativo = já espalhou). */
+  next: number;
+  cooldown: number;
 }
 
 export type ItemType =
@@ -75,12 +107,16 @@ export interface Player {
   stats: Stats;
   vestTimer: number;
   disease: Disease | null;
+  /** Buraco de onde o jogador acabou de sair (não teleporta de novo até sair dele). -1 = nenhum. */
+  warpLock: number;
   diseaseTimer: number;
 }
 
 export interface BombSlide {
   dir: Dir;
   progress: number;
+  /** Movida por esteira: anda uma célula na velocidade da esteira. */
+  belt?: boolean;
 }
 
 export interface BombFlight {
@@ -145,6 +181,9 @@ export type GameEvent =
   | { type: 'bombLanded'; x: number; y: number }
   | { type: 'pressureBlock'; x: number; y: number }
   | { type: 'hurryUp' }
+  | { type: 'warped'; player: number; x: number; y: number }
+  | { type: 'fuseLit'; x: number; y: number }
+  | { type: 'bombBounced'; x: number; y: number }
   | { type: 'roundEnd'; winner: number | null };
 
 export type Phase = 'playing' | 'ended';
@@ -154,6 +193,9 @@ export interface GameState {
   height: number;
   stageId: string;
   tiles: Tile[];
+  /** Mecânica de piso por célula (fixa no round). */
+  floor: Floor[];
+  fuses: FuseCell[];
   /** Item escondido em cada célula (índice y*width+x), revelado quando o bloco quebra. */
   hidden: (ItemType | null)[];
   players: Player[];

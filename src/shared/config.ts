@@ -44,6 +44,12 @@ export interface GameRules {
   diseaseTime: number;
   /** Tolerância para contornar quinas (fração de célula). */
   cornerAssist: number;
+  /** Velocidade das esteiras (células por segundo). */
+  beltSpeed: number;
+  /** Segundos para o fogo andar uma célula na trincheira. */
+  fuseStep: number;
+  /** Tempo em que um trecho de trincheira não reacende. */
+  fuseCooldown: number;
 }
 
 export const DEFAULT_RULES: GameRules = {
@@ -67,6 +73,9 @@ export const DEFAULT_RULES: GameRules = {
   vestTime: 10,
   diseaseTime: 12,
   cornerAssist: 0.42,
+  beltSpeed: 1.6,
+  fuseStep: 0.05,
+  fuseCooldown: 2.5,
 };
 
 export function withRules(overrides: Partial<GameRules>): GameRules {

@@ -148,7 +148,7 @@ export class OnlineGameScene extends Phaser.Scene {
     while (net.snapshots.length > 0) {
       const { msg, at } = net.snapshots.shift()!;
       this.prev = this.cur;
-      this.cur = this.cur ? mergeSnapshot(this.cur, msg.state) : { ...msg.state, tiles: this.state.tiles };
+      this.cur = this.cur ? mergeSnapshot(this.cur, msg.state) : { ...msg.state, tiles: this.state.tiles, floor: this.state.floor };
       this.curAt = at;
       this.ack = msg.ack;
       events.push(...msg.events);

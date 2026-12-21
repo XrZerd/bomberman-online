@@ -58,6 +58,13 @@ Obs.: as capturas estão esticadas (cerca de 800×603 a partir de 256×224), ent
 ### Paleta observada (aproximada)
 Verde do piso #1E5A32 · cinza dos blocos #8A8A8A/#5C5C5C · laranja do HUD #F8B030 · laranja do texto #F89020 · azul do texto #30A8F8 · lousa verde #3C7840.
 
+### Fases (`stage-*.png`, `sel-*.png`)
+Observado: gelo com buracos escuros (teletransporte); água com aberturas na borda (túneis);
+trincheira vermelha em anel (pavio); jardim com plataformas; esteiras em volta de uma sala
+tecnológica; floresta com cogumelos. No jogo, cada fase reproduz a **mecânica** com layout e
+pixel art próprios (água azul + boias verdes, barris + tendas listradas, chapa metálica + caixotes,
+troncos + samambaias + cogumelos), sem copiar mapas.
+
 ### Capturas adicionais (recebidas depois)
 - `death-animation.png`: na morte, o personagem fica com expressão atordoada antes de sumir. No nosso jogo: quadro "atordoado", deformação, giro e fumaça.
 - `fire-powerup.png`, `glove-powerup.png`, `kick-powerup.png`, `speed-powerup.png`: ícones sobre um fundo azul com moldura vermelha. Nossos itens usam a mesma ideia de leitura (moldura vermelha, fundo escuro, ícone com contorno), com desenhos próprios.

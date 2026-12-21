@@ -49,7 +49,32 @@ Concluído:
   Verificado no navegador com dois clientes: criar/entrar, prontos, bot, início, movimento
   sincronizado, reconexão depois de recarregar a página no meio do round.
 
+- Anfitrião no navegador (P2P/WebRTC via PeerJS): `GameHub` compartilhado entre servidor Node e
+  navegador, tick em Worker, link loopback para o próprio anfitrião. Verificado com duas abas
+  (sala criada em ~0,8 s, convidado entrou em ~0,9 s, simulação a ~54 ticks/s com a aba do
+  anfitrião em segundo plano).
+
+## Fases com mecânicas (inspiradas no SB2, layouts e arte originais)
+
+Sete arenas, com o piso especial em `GameState.floor` (fixo no round, enviado só no início) e a
+lógica em `src/shared/floor.ts`:
+1. **Praça Clássica** — arena tradicional.
+2. **Lago Congelado** — seis buracos: quem entra sai num outro buraco sorteado
+   (não volta na hora: só reativa depois de sair do buraco de chegada).
+3. **Canal** — túneis nas bordas levam ao lado oposto; jogadores não se atravessam.
+4. **Trincheira** — anel de pavio: o fogo que toca um trecho corre pelo anel inteiro
+   (0,05 s por célula), queimando quem estiver nele; esfria por 2,5 s.
+5. **Jardim Florido** — canteiros abertos.
+6. **Fábrica** — esteira em anel no sentido horário, leva jogadores (também na predição do
+   cliente) e bombas.
+7. **Bosque** — cogumelos indestrutíveis: bomba chutada contra eles volta; arremessada que cai
+   neles quica duas células adiante.
+Bots enxergam o perigo da trincheira (mapa de perigo propaga pelo pavio). Testes em
+`tests/stages.test.ts`.
+
 Falta:
+- Mais fases das referências (pista de corrida, sala de máquinas, pares de teletransporte).
+- Bots não usam buracos e túneis de propósito (só passam por eles).
 - Testar com latência real (internet), 3–4 humanos e sensação de controle a 60 FPS com lag
   (no ambiente de teste o painel do navegador rodava a 2 FPS; a predição foi verificada por script).
 - Suavizar correções visuais quando a predição diverge (ex.: bomba de outro jogador surgindo na frente).
@@ -59,7 +84,7 @@ Falta:
 
 2. **Etapa 3 — Montarias:** referências de SB3 recebidas (canguru verde e amarelo). Falta
    pesquisar SB4/SB5 e implementar ovos, montar/desmontar e habilidades distintas.
-3. **Etapa 4 — Polimento:** regras especiais por cenário (gelo escorregadio, etc.), mais arenas,
+3. **Etapa 4 — Polimento:** gelo escorregadio, mais arenas,
    transmissão de doenças por contato, mais animações, gamepad.
 
 ## Problemas conhecidos

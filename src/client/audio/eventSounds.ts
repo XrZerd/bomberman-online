@@ -18,6 +18,9 @@ export function playEventSounds(events: GameEvent[], onHurry?: () => void): void
       case 'bombKicked': once('kick'); break;
       case 'bombThrown': once('throw'); break;
       case 'pressureBlock': once('pressure'); break;
+      case 'warped': once('warp'); break;
+      case 'fuseLit': once('fuse'); break;
+      case 'bombBounced': once('bounce'); break;
       case 'hurryUp':
         once('hurry');
         onHurry?.();
