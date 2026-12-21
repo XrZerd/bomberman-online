@@ -4,7 +4,7 @@ Jogo 2D de arena com bombas, em estilo 16 bits, inspirado nos clássicos da era 
 Toda a arte, a fonte, os efeitos sonoros e as músicas são **originais e gerados em código**:
 não há sprites, áudio ou mapas extraídos de jogos existentes.
 
-> Estado atual: **Etapa 1 — singleplayer jogável contra bots.** O multiplayer online é a próxima etapa.
+> Estado atual: **singleplayer jogável contra bots** e **multiplayer online em desenvolvimento** (salas com código, lobby e partidas de 2 a 4 jogadores já funcionam).
 
 ## Requisitos
 
@@ -23,6 +23,19 @@ npm run dev
 
 Abra o endereço mostrado no terminal (por padrão `http://localhost:5173`).
 
+### Jogar online
+
+Em outro terminal, suba o servidor de jogo (porta 3001):
+
+```powershell
+npm run server
+```
+
+No menu, escolha **Jogar Online → Criar Sala** e passe o código de 4 letras para os amigos,
+que entram com **Entrar em Sala**. Na mesma rede, os outros jogadores abrem
+`http://SEU_IP:5173` (o Vite já aceita conexões externas). O cliente procura o servidor no mesmo
+host da página, na porta 3001; para outro endereço, defina `VITE_SERVER_URL` ao rodar o cliente.
+
 Outros comandos:
 
 | Comando | O que faz |
@@ -31,6 +44,8 @@ Outros comandos:
 | `npm run typecheck` | Verifica os tipos do TypeScript |
 | `npm run build` | Typecheck + build de produção em `dist/` |
 | `npm run preview` | Serve o build de produção |
+| `npm run server` | Sobe o servidor online (Socket.IO, porta 3001 ou `PORT`) |
+| `npm run server:watch` | Servidor com reinício automático ao editar |
 
 ## Controles (padrão)
 

@@ -27,11 +27,29 @@
 - 26 testes automatizados (movimento, colisão, explosões, blocos, cadeia, limites, itens,
   arenas, fim de round, IA).
 
-## Em desenvolvimento / próximas tarefas
+## Etapa 2 — Multiplayer (em andamento)
 
-1. **Etapa 2 — Multiplayer:** servidor Node + Socket.IO autoritativo usando `src/shared`,
-   salas com código, lobby com prontos, snapshots, predição/interpolação, desconexões.
-   A tela "Jogar Online" hoje apenas informa que o modo está em construção.
+Concluído:
+- Servidor autoritativo (`src/server`): roda a mesma simulação `step()` a 60 Hz, envia snapshots
+  a 30 Hz sem os itens escondidos e recebe só inputs (validados, com limite de mensagens).
+- Salas com código de 4 caracteres, 2 a 4 jogadores, cores únicas, anfitrião (migra se sair),
+  prontos, configurações do anfitrião (arena, vitórias, tempo, bots, nível COM), bots nas vagas.
+- Ciclo: lobby → contagem → round → fim de round → próximo round / campeão → volta ao lobby.
+- Desconexão: no lobby remove; na partida, 15 s para reconectar (token na sessionStorage,
+  sobrevive a recarregar a página); expirado, o personagem é eliminado. Saída voluntária elimina.
+- Cliente: menu online (nome, cor, criar/entrar), lobby, partida com interpolação dos jogadores,
+  resultado compartilhado.
+- Testes: 9 da sala (`tests/room.test.ts`) e 1 de integração com clientes Socket.IO reais.
+  Verificado no navegador com dois clientes: criar/entrar, prontos, bot, início, movimento
+  sincronizado, reconexão depois de recarregar a página no meio do round.
+
+Falta:
+- Predição do movimento local (hoje o próprio jogador sente a latência da rede).
+- Testar com latência real (internet) e mais de 2 clientes humanos no navegador.
+- Lista de salas públicas; servir o cliente e o servidor no mesmo processo para deploy.
+
+## Próximas etapas
+
 2. **Etapa 3 — Montarias:** referências de SB3 recebidas (canguru verde e amarelo). Falta
    pesquisar SB4/SB5 e implementar ovos, montar/desmontar e habilidades distintas.
 3. **Etapa 4 — Polimento:** regras especiais por cenário (gelo escorregadio, etc.), mais arenas,

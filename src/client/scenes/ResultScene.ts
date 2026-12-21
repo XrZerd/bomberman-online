@@ -7,7 +7,7 @@ import { LOCAL_PLAYER_ID, match, matchWinner, resetProgress } from '../match';
 import { concreteBackdrop, fadeIn, goTo } from '../ui/backdrop';
 import { MenuBoard } from '../ui/menu';
 
-function trophyPx(): Px {
+export function trophyPx(): Px {
   const p = new Px(10, 11);
   p.rect(1, 0, 8, 1, 0xfff0a0);
   p.rect(1, 1, 8, 4, 0xf8c830);

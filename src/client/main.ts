@@ -5,6 +5,9 @@ import { CharacterScene } from './scenes/CharacterScene';
 import { ControlsScene } from './scenes/ControlsScene';
 import { CreditsScene } from './scenes/CreditsScene';
 import { GameScene } from './scenes/GameScene';
+import { LobbyScene } from './scenes/LobbyScene';
+import { OnlineGameScene } from './scenes/OnlineGameScene';
+import { OnlineResultScene } from './scenes/OnlineResultScene';
 import { OnlineScene } from './scenes/OnlineScene';
 import { OptionsScene } from './scenes/OptionsScene';
 import { ResultScene } from './scenes/ResultScene';
@@ -22,7 +25,7 @@ const game = new Phaser.Game({
   backgroundColor: '#0c0814',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { keyboard: true, mouse: true, touch: true },
-  scene: [BootScene, TitleScene, SoloSetupScene, CharacterScene, StageScene, GameScene, ResultScene, OptionsScene, ControlsScene, CreditsScene, OnlineScene],
+  scene: [BootScene, TitleScene, SoloSetupScene, CharacterScene, StageScene, GameScene, ResultScene, OptionsScene, ControlsScene, CreditsScene, OnlineScene, LobbyScene, OnlineGameScene, OnlineResultScene],
 });
 
 // Exposto apenas para depuração no console do navegador.

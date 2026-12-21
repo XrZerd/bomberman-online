@@ -1,4 +1,4 @@
-/** Preferências persistidas no navegador (volume e controles). */
+/** Preferências persistidas no navegador (volume, controles e nome online). */
 
 export type ControlAction = 'up' | 'down' | 'left' | 'right' | 'bomb' | 'action' | 'pause';
 
@@ -37,12 +37,14 @@ export interface Settings {
   musicVolume: number;
   sfxVolume: number;
   keys: Record<ControlAction, string>;
+  /** Nome exibido no online. */
+  playerName: string;
 }
 
 const STORAGE_KEY = 'bomber-online-settings';
 
 function load(): Settings {
-  const fallback: Settings = { musicVolume: 6, sfxVolume: 8, keys: { ...DEFAULT_KEYS } };
+  const fallback: Settings = { musicVolume: 6, sfxVolume: 8, keys: { ...DEFAULT_KEYS }, playerName: 'JOGADOR' };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return fallback;
@@ -51,6 +53,7 @@ function load(): Settings {
       musicVolume: typeof parsed.musicVolume === 'number' ? parsed.musicVolume : fallback.musicVolume,
       sfxVolume: typeof parsed.sfxVolume === 'number' ? parsed.sfxVolume : fallback.sfxVolume,
       keys: { ...DEFAULT_KEYS, ...(parsed.keys ?? {}) },
+      playerName: typeof parsed.playerName === 'string' && parsed.playerName ? parsed.playerName : fallback.playerName,
     };
   } catch {
     return fallback;

@@ -1,9 +1,9 @@
 # Multiplayer
 
 ## Arquitetura
-- **Servidor autoritativo** (Node + Socket.IO). O servidor roda a simulação de `packages/shared` em tick fixo e é a única fonte da verdade.
+- **Servidor autoritativo** (Node + Socket.IO). O servidor roda a simulação de `src/shared` em tick fixo e é a única fonte da verdade.
 - Clientes enviam **apenas inputs** (direção, bomba, ação) com número de sequência.
-- Servidor envia **snapshots** (ou deltas) do estado a ~20 Hz + **eventos** (bomba colocada, explosão, bloco destruído, item, morte, fim de round).
+- Servidor envia **snapshots** do estado a 30 Hz (`SNAPSHOT_EVERY` = 2 ticks) + **eventos** (bomba colocada, explosão, bloco destruído, item, morte, fim de round).
 - Cliente: predição do próprio movimento com reconciliação; interpolação dos demais jogadores.
 
 ## Salas

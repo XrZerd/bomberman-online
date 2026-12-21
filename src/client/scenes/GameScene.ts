@@ -9,6 +9,8 @@ import { ArenaView } from '../render/ArenaView';
 import { fadeIn, goTo } from '../ui/backdrop';
 import { Hud } from '../ui/hud';
 import { MenuBoard } from '../ui/menu';
+import { banner } from '../ui/banner';
+import { playEventSounds } from '../audio/eventSounds';
 
 type Flow = 'intro' | 'playing' | 'paused' | 'ending';
 
@@ -58,18 +60,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private banner(text: string, style: string, hold: number, scale = 2): Phaser.GameObjects.BitmapText {
-    const t = pixelText(this, SCREEN_W / 2, SCREEN_H / 2 - 8, text, style).setOrigin(0.5).setScale(0).setDepth(2000);
-    this.tweens.add({
-      targets: t,
-      scale,
-      duration: 180,
-      ease: 'Back.easeOut',
-      onComplete: () => {
-        if (!t.active) return;
-        this.tweens.add({ targets: t, scale: 0, alpha: 0, delay: hold, duration: 160, ease: 'Quad.easeIn', onComplete: () => t.destroy() });
-      },
-    });
-    return t;
+    return banner(this, text, style, hold, scale);
   }
 
   private intro(): void {
@@ -118,28 +109,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private playEventSounds(events: GameEvent[]): void {
-    const played = new Set<string>();
-    const once = (name: Parameters<typeof playSfx>[0]) => {
-      if (played.has(name)) return;
-      played.add(name);
-      playSfx(name);
-    };
-    for (const e of events) {
-      switch (e.type) {
-        case 'bombPlaced': once('place'); break;
-        case 'explosion': once('explode'); break;
-        case 'itemCollected': once(e.item === 'skull' ? 'skull' : 'item'); break;
-        case 'playerDied': once('die'); break;
-        case 'bombKicked': once('kick'); break;
-        case 'bombThrown': once('throw'); break;
-        case 'pressureBlock': once('pressure'); break;
-        case 'hurryUp':
-          once('hurry');
-          this.banner('DEPRESSA!', 'big-red', 900, 2);
-          break;
-        default: break;
-      }
-    }
+    playEventSounds(events, () => this.banner('DEPRESSA!', 'big-red', 900, 2));
   }
 
   private endRound(): void {
