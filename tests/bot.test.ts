@@ -52,4 +52,23 @@ describe('inteligência artificial', () => {
     // Em 20s, a maioria dos bots de nível máximo deve continuar viva.
     expect(survivedOwnBombs).toBeGreaterThanOrEqual(7);
   });
+
+  it('dois bots nível 3 não ficam em impasse até o empate', () => {
+    let draws = 0;
+    let decidedEarly = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const s = createGame({ stageId: 'classic', seed, players: [1, 2].map((id, i) => ({ id, colorIndex: i, isBot: true })) });
+      const brains = s.players.map((p) => new BotBrain(p.id, botProfile(3), seed * 7 + p.id));
+      for (let t = 0; t < 200 * TICK_RATE && s.phase === 'playing'; t++) {
+        const inputs: Record<number, PlayerInput> = {};
+        for (const b of brains) inputs[b.playerId] = b.think(s, DEFAULT_RULES);
+        step(s, inputs);
+      }
+      const alive = s.players.filter((p) => p.alive).length;
+      if (alive !== 1) draws++;
+      else if (s.timeLeft > DEFAULT_RULES.pressureStartsAt) decidedEarly++;
+    }
+    expect(draws).toBeLessThanOrEqual(1);
+    expect(decidedEarly).toBeGreaterThanOrEqual(7);
+  });
 });

@@ -14,6 +14,10 @@ export interface BotProfile {
   aggression: number;
   /** Margem de segurança extra ao calcular fugas (segundos). */
   caution: number;
+  /** Ticks até perceber que está em perigo (reflexo). */
+  panic: number;
+  /** Chance de errar o cálculo (fuga apertada demais ou rota ruim). */
+  blunder: number;
 }
 
 export function botProfile(level: number): BotProfile {
@@ -21,7 +25,9 @@ export function botProfile(level: number): BotProfile {
   return {
     reaction: [14, 10, 6, 4, 2][l - 1],
     aggression: [0.35, 0.5, 0.65, 0.8, 0.95][l - 1],
-    caution: [0.35, 0.3, 0.25, 0.2, 0.15][l - 1],
+    caution: [0.3, 0.22, 0.15, 0.1, 0.06][l - 1],
+    panic: [16, 11, 7, 4, 2][l - 1],
+    blunder: [0.3, 0.2, 0.12, 0.06, 0.02][l - 1],
   };
 }
 
@@ -66,6 +72,14 @@ function firstStep(s: Search, start: number, goal: number): number {
   return s.parent[cur] === start ? cur : start;
 }
 
+function cellNoise(k: number, salt: number): number {
+  let h = Math.imul(k ^ salt, 0x9e3779b1);
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  return (h >>> 0) / 4294967296;
+}
+
 export class BotBrain {
   private cooldown = 0;
   private waypoint: number | null = null;
@@ -73,6 +87,10 @@ export class BotBrain {
   private wantAction = false;
   private stuck = 0;
   private lastPos = { x: 0, y: 0 };
+  private panicTimer = -1;
+  /** Sorteados uma vez por episódio de perigo, para a rota de fuga não oscilar. */
+  private fleeSalt = 0;
+  private fleeSloppy = false;
   private holder: { rng: number };
 
   constructor(public readonly playerId: number, public readonly profile: BotProfile, seed: number) {
@@ -92,8 +110,20 @@ export class BotBrain {
     const here = cell.y * state.width + cell.x;
     const threatened = danger[here] !== Infinity;
 
+    // Reflexo: o perigo só é percebido depois de alguns ticks.
+    let reactToDanger = false;
+    if (threatened) {
+      if (this.panicTimer < 0) {
+        this.panicTimer = this.profile.panic;
+        this.fleeSalt = Math.floor(nextRandom(this.holder) * 1e9);
+        this.fleeSloppy = nextRandom(this.holder) < this.profile.blunder;
+      }
+      else if (this.panicTimer > 0) this.panicTimer--;
+      reactToDanger = this.panicTimer === 0;
+    } else this.panicTimer = -1;
+
     this.cooldown--;
-    if (this.cooldown <= 0 || this.waypoint === null || threatened || this.stuck > 20) {
+    if (this.cooldown <= 0 || this.waypoint === null || reactToDanger || this.stuck > 20) {
       this.cooldown = this.profile.reaction;
       this.plan(state, me, danger, rules);
       if (this.stuck > 20) this.waypoint = null;
@@ -139,7 +169,10 @@ export class BotBrain {
       let bestScore = -Infinity;
       for (let k = 0; k < s.dist.length; k++) {
         if (s.dist[k] < 0) continue;
-        const score = danger[k] === Infinity ? 1000 - s.dist[k] : danger[k] - s.dist[k] * secPerCell;
+        let score = danger[k] === Infinity ? 1000 - s.dist[k] : danger[k] - s.dist[k] * secPerCell;
+        // Evita fugir para perto de inimigos (senão dois bots fogem juntos para sempre).
+        score -= this.enemyCrowd(state, me, k) * 6;
+        score += cellNoise(k, this.fleeSalt) * (this.fleeSloppy ? 40 : 0.8);
         if (score > bestScore) {
           bestScore = score;
           best = k;
@@ -162,13 +195,13 @@ export class BotBrain {
     }
 
     // 3. Colocar bomba se houver alvo e rota de fuga.
-    if (this.shouldBomb(state, me, cell) && nextRandom(this.holder) < this.profile.aggression) {
+    if (this.shouldBomb(state, me, cell) && nextRandom(this.holder) < this.profile.aggression + this.boldness(state, rules) * 0.3) {
       const hyp: Bomb = {
         id: -1, owner: me.id, x: cell.x, y: cell.y, timer: rules.fuseTime, fire: me.stats.fire,
         pierce: me.stats.pierce, remote: false, passable: [me.id], slide: null, flight: null,
       };
       const d2 = computeDanger(state, [hyp]);
-      const s = search(state, start, d2, secPerCell, margin, false);
+      const s = search(state, start, d2, secPerCell, margin * (nextRandom(this.holder) < this.profile.blunder ? -1 : 1), false);
       let escape = -1;
       let bestDist = Infinity;
       for (let k = 0; k < s.dist.length; k++) {
@@ -177,7 +210,8 @@ export class BotBrain {
           escape = k;
         }
       }
-      if (escape >= 0 && bestDist * secPerCell < rules.fuseTime - margin) {
+      const reckless = nextRandom(this.holder) < this.profile.blunder;
+      if (escape >= 0 && (reckless || bestDist * secPerCell < rules.fuseTime - margin)) {
         this.wantBomb = true;
         this.waypoint = firstStep(s, start, escape);
         return;
@@ -197,7 +231,7 @@ export class BotBrain {
       if (item && item.type !== 'skull') score = s.dist[k] - 8;
       else if (this.nearBlock(state, x, y)) score = s.dist[k] + 2 + (k === start ? 0 : 0.5);
       const enemy = state.players.find((p) => p.id !== me.id && p.alive && p.dyingTimer <= 0 && Math.floor(p.x) === x && Math.floor(p.y) === y);
-      if (enemy) score = Math.min(score, s.dist[k] + 6 - this.profile.aggression * 4);
+      if (enemy) score = Math.min(score, s.dist[k] + 6 - this.profile.aggression * 4 - this.boldness(state, rules) * 10);
       if (state.items.some((it) => it.type === 'skull' && it.x === x && it.y === y)) score = Infinity;
       if (score < bestScore) {
         bestScore = score;
@@ -211,6 +245,25 @@ export class BotBrain {
     // 5. Nada a fazer: vaga para uma célula vizinha segura aleatória.
     const options = DIRS.map((d) => (cell.y + DIR_VEC[d].y) * state.width + cell.x + DIR_VEC[d].x).filter((k) => s.dist[k] > 0);
     this.waypoint = options.length > 0 && best !== start ? options[Math.floor(nextRandom(this.holder) * options.length)] : null;
+  }
+
+  /** Quantos inimigos vivos estão a até 2 células de k. */
+  private enemyCrowd(state: GameState, me: Player, k: number): number {
+    const x = k % state.width;
+    const y = Math.floor(k / state.width);
+    let n = 0;
+    for (const p of state.players) {
+      if (p.id === me.id || !p.alive || p.dyingTimer > 0) continue;
+      const d = Math.abs(Math.floor(p.x) - x) + Math.abs(Math.floor(p.y) - y);
+      if (d <= 2) n += 3 - d;
+    }
+    return n;
+  }
+
+  /** 0..1: cresce com o tempo de round para evitar impasses entre bots. */
+  private boldness(state: GameState, rules: GameRules): number {
+    const elapsed = rules.roundTime - state.timeLeft;
+    return Math.max(0, Math.min(1, (elapsed - 15) / 60));
   }
 
   private nearBlock(state: GameState, x: number, y: number): boolean {

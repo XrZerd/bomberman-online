@@ -16,6 +16,9 @@
   - fim de round com vencedor/empate.
 - **Bots** com mapa de perigo (considera cadeias), busca em largura com tempo de chegada,
   fuga, coleta de itens, quebra de blocos, ataque, detonação remota e 5 níveis.
+  Cada nível tem reflexo (atraso para perceber o perigo), margem de segurança e chance de erro
+  próprios. Na fuga, os bots evitam células perto de inimigos, e a ousadia cresce durante o round
+  para evitar impasses entre bots (antes, dois bots fugiam juntos até a pressão e empatavam).
 - **Cliente:** tela-título animada, partida solo (adversários, nível, vitórias, tempo), seleção
   de personagem (6 cores), seleção de arena (3 cenários: Praça Clássica, Lago Congelado,
   Jardim Florido), HUD, barra de atributos, pausa (continuar/reiniciar/menu), placar entre rounds,
