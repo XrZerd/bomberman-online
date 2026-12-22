@@ -28,5 +28,14 @@ const game = new Phaser.Game({
   scene: [BootScene, TitleScene, SoloSetupScene, CharacterScene, StageScene, GameScene, ResultScene, OptionsScene, ControlsScene, CreditsScene, OnlineScene, LobbyScene, OnlineGameScene, OnlineResultScene],
 });
 
+// O Phaser pode redimensionar o canvas com a medida antiga do contêiner e só depois guardar a nova; a partir daí
+// não vê mais diferença e deixa a imagem fora do centro. Medir antes de atualizar evita isso.
+game.events.once(Phaser.Core.Events.READY, () => {
+  new ResizeObserver(() => {
+    game.scale.getParentBounds();
+    game.scale.refresh();
+  }).observe(document.getElementById('game')!);
+});
+
 // Exposto apenas para depuração no console do navegador.
 (window as unknown as { __game?: Phaser.Game }).__game = game;

@@ -6,8 +6,9 @@
     <title>Bomber Online</title>
     <style>
       html, body { margin: 0; height: 100%; background: #0c0814; overflow: hidden; }
-      #game { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
-      canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+      /* Só o Phaser (FIT + CENTER_BOTH) centraliza o canvas: centralizar também aqui somaria as margens. */
+      #game { position: fixed; inset: 0; overflow: hidden; }
+      canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
     </style>
   </head>
   <body>
