@@ -1,6 +1,6 @@
 /** Preferências persistidas no navegador (volume, controles e nome online). */
 
-export type ControlAction = 'up' | 'down' | 'left' | 'right' | 'bomb' | 'action' | 'pause';
+export type ControlAction = 'up' | 'down' | 'left' | 'right' | 'bomb' | 'action' | 'mount' | 'pause';
 
 export const CONTROL_LABELS: Record<ControlAction, string> = {
   up: 'CIMA',
@@ -9,6 +9,7 @@ export const CONTROL_LABELS: Record<ControlAction, string> = {
   right: 'DIREITA',
   bomb: 'BOMBA',
   action: 'AÇÃO',
+  mount: 'MONTARIA',
   pause: 'PAUSA',
 };
 
@@ -20,6 +21,7 @@ export const DEFAULT_KEYS: Record<ControlAction, string> = {
   right: 'ArrowRight',
   bomb: 'Space',
   action: 'KeyX',
+  mount: 'KeyC',
   pause: 'Escape',
 };
 
@@ -30,6 +32,7 @@ export const ALT_KEYS: Record<ControlAction, string[]> = {
   right: ['KeyD'],
   bomb: ['KeyZ', 'KeyJ'],
   action: ['KeyK', 'ShiftLeft'],
+  mount: ['KeyL'],
   pause: ['KeyP'],
 };
 

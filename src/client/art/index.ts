@@ -1,14 +1,15 @@
 import Phaser from 'phaser';
-import type { ItemType, StageTheme } from '../../shared';
+import { ItemType, MOUNT_KINDS, StageTheme } from '../../shared';
 import { BOMBERS, bomberSheet, headIcon, shadowPx } from './characters';
 import { glyph, registerFonts } from './font';
+import { MOUNT_FRAMES, mountSheet } from './mounts';
 import { bombFrames, BombKind, flameFrame, itemFrames, puffFrames } from './objects';
 import { addFrames, addImage, Px } from './pixel';
 import { boardPx, cityPx, cloudPx, concretePx, hudBarPx, hudBoxPx, logoPx, skyPx, statusBarPx } from './scenery';
 import { buildTheme } from './tiles';
 import { beltFrames, bumperPx, fuseFrames, tunnelPx, warpFrames } from './floorArt';
 
-export const ITEM_TYPES: ItemType[] = ['bombUp', 'fireUp', 'fullFire', 'speedUp', 'kick', 'glove', 'remote', 'lineBomb', 'pierce', 'vest', 'skull'];
+export const ITEM_TYPES: ItemType[] = ['bombUp', 'fireUp', 'fullFire', 'speedUp', 'kick', 'glove', 'remote', 'pierce', 'vest', 'skull', 'egg'];
 export const THEMES: StageTheme[] = ['classic', 'ice', 'canal', 'trench', 'garden', 'factory', 'forest'];
 export const FLAME_FRAMES = 5;
 
@@ -34,6 +35,16 @@ export function registerArt(scene: Phaser.Scene): void {
     mk(`b${i}-walk-side`, [7, 6, 8, 6], 9);
     mk(`b${i}-win`, [9, 10], 4);
   });
+  for (const kind of MOUNT_KINDS) {
+    addFrames(tx, `mount-${kind}`, mountSheet(kind));
+    for (const v of ['down', 'up', 'side'] as const) {
+      const key = `mount-${kind}-${v}`;
+      const [idle, a, b] = MOUNT_FRAMES[v];
+      if (!scene.anims.exists(key)) {
+        scene.anims.create({ key, frames: [a, idle, b, idle].map((f) => ({ key: `mount-${kind}`, frame: f })), frameRate: 10, repeat: -1 });
+      }
+    }
+  }
   addImage(tx, 'shadow', shadowPx());
 
   for (const theme of THEMES) {

@@ -302,7 +302,7 @@ export class Room {
     while (m.queue.length > MAX_INPUT_QUEUE) {
       // Funde o mais antigo no seguinte sem perder bomba/ação.
       const old = m.queue.shift()!;
-      m.queue[0] = { ...m.queue[0], bomb: m.queue[0].bomb || old.bomb, action: m.queue[0].action || old.action };
+      m.queue[0] = { ...m.queue[0], bomb: m.queue[0].bomb || old.bomb, action: m.queue[0].action || old.action, mount: m.queue[0].mount || old.mount };
     }
   }
 
@@ -382,7 +382,7 @@ export class Room {
         m.dir = next.dir;
         m.ackSeq = next.seq;
       }
-      inputs[m.id] = { dir: m.dir, bomb: next?.bomb ?? false, action: next?.action ?? false };
+      inputs[m.id] = { dir: m.dir, bomb: next?.bomb ?? false, action: next?.action ?? false, mount: next?.mount ?? false };
     }
     for (const b of this.bots) inputs[b.playerId] = b.think(state, this.rules);
     // step() zera state.events; eventos externos (ex.: saída voluntária) ficam em pendingEvents.

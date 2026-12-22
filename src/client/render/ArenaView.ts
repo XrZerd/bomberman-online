@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
-import { BELT_DIR, Bomb, DEFAULT_RULES, DIR_VEC, Floor, GameEvent, GameRules, GameState, getStage, Player, StageTheme, Tile } from '../../shared';
+import { BELT_DIR, Bomb, DEFAULT_RULES, DIR_VEC, Floor, tunnelPose, GameEvent, GameRules, GameState, getStage, MountKind, Player, StageTheme, Tile } from '../../shared';
 import { BOMBER_FRAMES } from '../art/characters';
+import { MOUNT_FRAMES, MOUNT_NAMES } from '../art/mounts';
 import { flameFrameIndex, FLAME_FRAMES } from '../art';
 import { pixelText, setPixelText } from '../art/font';
 
@@ -8,7 +9,7 @@ export const CELL = 16;
 export const ARENA_X = 8;
 export const ARENA_Y = 24;
 
-const DEPTH = { floor: 0, floorFx: 0.5, wall: 1, shadow: 2, item: 3, bomb: 4, flame: 5, actor: 10, fx: 400 };
+const DEPTH = { floor: 0, floorFx: 0.5, wall: 1, shadow: 2, item: 3, bomb: 4, flame: 5, actor: 10, tunnel: 60, fx: 400 };
 
 const DISEASE_NAMES: Record<string, string> = {
   slow: 'LENTO', fast: 'VELOZ', reverse: 'INVERTIDO', diarrhea: 'BOMBAS!', constipation: 'SEM BOMBA', shortFuse: 'PAVIO CURTO',
@@ -19,7 +20,14 @@ interface ActorView {
   sprite: Phaser.GameObjects.Sprite;
   shadow: Phaser.GameObjects.Image;
   deathStarted: boolean;
+  mount: Phaser.GameObjects.Sprite;
+  /** Até quando mostrar o quadro de habilidade da montaria (ms). */
+  actUntil: number;
+  celebrating: boolean;
 }
+
+/** Células acima do assento em que o piloto é desenhado (pixels). */
+const SEAT = 7;
 
 /**
  * Desenha um GameState com sprites do Phaser. Não altera o estado: só lê e reage aos eventos.
@@ -34,6 +42,11 @@ export class ArenaView {
   private bombs = new Map<number, Phaser.GameObjects.Sprite>();
   private items = new Map<number, Phaser.GameObjects.Sprite>();
   private breaking = new Map<string, Phaser.GameObjects.Sprite>();
+  /** Origem dos itens espalhados na morte, por célula, até o sprite nascer. */
+  private scatterFrom = new Map<string, { x: number; y: number }>();
+  private shifted = new Set<number>();
+  private readonly tunnels: Phaser.GameObjects.Graphics;
+  private now = 0;
   private flamePool: Phaser.GameObjects.Image[] = [];
   /** Células com bloco de pressão ainda caindo (o tile só aparece quando ele pousa). */
   private falling = new Set<number>();
@@ -50,12 +63,14 @@ export class ArenaView {
     this.addFloorFeatures(state);
     this.lastTiles = state.tiles.map(() => -1 as Tile);
     this.syncTiles(state);
+    this.tunnels = scene.add.graphics().setDepth(DEPTH.tunnel);
     for (const p of state.players) {
       const color = colors[p.id] ?? 0;
       const shadow = scene.add.image(0, 0, 'shadow').setAlpha(0.35).setDepth(DEPTH.shadow);
       const sprite = scene.add.sprite(0, 0, `bomber-${color}`, 0).setOrigin(0.5, 1);
       const label = pixelText(scene, 0, 0, '', 'small-red').setOrigin(0.5, 1).setDepth(DEPTH.fx);
-      this.actors.set(p.id, { sprite, shadow, label, deathStarted: false });
+      const mount = scene.add.sprite(0, 0, 'mount-dash', 0).setOrigin(0.5, 1).setVisible(false);
+      this.actors.set(p.id, { sprite, shadow, label, mount, deathStarted: false, actUntil: 0, celebrating: false });
     }
     this.update(state, 0);
   }
@@ -121,11 +136,20 @@ export class ArenaView {
   handleEvents(state: GameState, events: GameEvent[]): void {
     for (const e of events) {
       if (e.type === 'pressureBlock') this.dropPressureBlock(state, e.x, e.y);
-      if (e.type === 'itemRevealed') {
-        // Aparecimento do item com um pequeno "pulo".
-        const s = this.items.get(state.items.find((it) => it.x === e.x && it.y === e.y)?.id ?? -1);
-        if (s) this.scene.tweens.add({ targets: s, scale: { from: 0.2, to: 1 }, duration: 180, ease: 'Back.easeOut' });
+      if (e.type === 'itemScattered') this.scatterFrom.set(`${e.x},${e.y}`, { x: e.fromX, y: e.fromY });
+      if (e.type === 'mounted') {
+        const p = state.players.find((pl) => pl.id === e.player);
+        if (p) {
+          this.puff(p.x, p.y);
+          this.floatText(p.x, p.y, MOUNT_NAMES[e.mount]);
+        }
       }
+      if (e.type === 'mountUsed') {
+        const v = this.actors.get(e.player);
+        if (v) v.actUntil = this.now + 260;
+      }
+      if (e.type === 'mountLost') this.throwMount(e.x, e.y, e.mount);
+      if (e.type === 'warpEntered') this.puff(e.x + 0.5, e.y + 0.5);
       if (e.type === 'itemBurned' || e.type === 'playerDied') this.puff(e.type === 'itemBurned' ? e.x + 0.5 : NaN, e.type === 'itemBurned' ? e.y + 0.5 : NaN);
       if (e.type === 'explosion') this.scene.cameras.main.shake(90, 0.004);
       if (e.type === 'warped') this.puff(e.x, e.y);
@@ -134,6 +158,19 @@ export class ArenaView {
         if (m) this.scene.tweens.add({ targets: m, scaleY: 0.8, duration: 70, yoyo: true });
       }
     }
+  }
+
+  private floatText(cx: number, cy: number, text: string): void {
+    const t = pixelText(this.scene, ARENA_X + cx * CELL, ARENA_Y + cy * CELL - 22, text, 'small-yellow').setOrigin(0.5, 1).setDepth(DEPTH.fx);
+    this.scene.tweens.add({ targets: t, y: t.y - 10, alpha: { from: 1, to: 0 }, duration: 900, ease: 'Quad.easeIn', onComplete: () => t.destroy() });
+  }
+
+  /** Montaria perdida: é lançada para cima e some. */
+  private throwMount(cx: number, cy: number, kind: MountKind): void {
+    const s = this.scene.add.sprite(ARENA_X + cx * CELL, ARENA_Y + cy * CELL + 7, `mount-${kind}`, MOUNT_FRAMES.act.down).setOrigin(0.5, 1).setDepth(DEPTH.fx);
+    this.scene.tweens.add({ targets: s, y: s.y - 26, duration: 260, ease: 'Quad.easeOut' });
+    this.scene.tweens.add({ targets: s, angle: 200, alpha: { from: 1, to: 0 }, duration: 520, onComplete: () => s.destroy() });
+    this.puff(cx, cy);
   }
 
   private puff(cx: number, cy: number): void {
@@ -167,12 +204,27 @@ export class ArenaView {
   }
 
   update(state: GameState, timeMs: number): void {
+    this.now = timeMs;
     this.syncTiles(state);
+    this.syncPushed(state);
     this.syncBreaking(state);
     this.syncItems(state);
     this.syncBombs(state, timeMs);
     this.syncFlames(state);
+    this.tunnels.clear();
     for (const p of state.players) this.syncActor(p, timeMs);
+  }
+
+  /** Blocos empurrados: desloca a imagem do tile conforme o progresso até a próxima célula. */
+  private syncPushed(state: GameState): void {
+    for (const i of this.shifted) this.solids[i]?.setPosition(ARENA_X + (i % state.width) * CELL, ARENA_Y + Math.floor(i / state.width) * CELL);
+    this.shifted.clear();
+    for (const b of state.pushed) {
+      const i = b.y * state.width + b.x;
+      const v = DIR_VEC[b.dir];
+      this.solids[i]?.setPosition(ARENA_X + (b.x + v.x * b.progress) * CELL, ARENA_Y + (b.y + v.y * b.progress) * CELL);
+      this.shifted.add(i);
+    }
   }
 
   private syncBreaking(state: GameState): void {
@@ -205,6 +257,11 @@ export class ArenaView {
         const s = this.scene.add.sprite(ARENA_X + it.x * CELL + 8, ARENA_Y + it.y * CELL + 8, `item-${it.type}`, 0).setDepth(DEPTH.item);
         s.play(`item-${it.type}`);
         this.items.set(it.id, s);
+        const key = `${it.x},${it.y}`;
+        const from = this.scatterFrom.get(key);
+        this.scatterFrom.delete(key);
+        if (from) this.tossItem(s, from);
+        else this.scene.tweens.add({ targets: s, scale: { from: 0.2, to: 1 }, duration: 180, ease: 'Back.easeOut' });
       }
     }
     for (const [id, s] of this.items) {
@@ -213,6 +270,23 @@ export class ArenaView {
         this.items.delete(id);
       }
     }
+  }
+
+  /** Item espalhado na morte: voa em arco do jogador até a célula sorteada. */
+  private tossItem(s: Phaser.GameObjects.Sprite, from: { x: number; y: number }): void {
+    const to = { x: s.x, y: s.y };
+    const fx = ARENA_X + from.x * CELL;
+    const fy = ARENA_Y + from.y * CELL;
+    const height = 24 + Math.abs(to.x - fx) * 0.12;
+    s.setPosition(fx, fy).setDepth(DEPTH.fx - 1);
+    this.scene.tweens.addCounter({
+      from: 0, to: 1, duration: 520,
+      onUpdate: (tw) => {
+        const u = tw.getValue() ?? 1;
+        if (s.active) s.setPosition(fx + (to.x - fx) * u, fy + (to.y - fy) * u - Math.sin(Math.PI * u) * height);
+      },
+      onComplete: () => s.active && s.setPosition(to.x, to.y).setDepth(DEPTH.item),
+    });
   }
 
   private bombPos(b: Bomb): { x: number; y: number; lift: number } {
@@ -287,19 +361,28 @@ export class ArenaView {
     const color = this.colors[p.id] ?? 0;
     const px = ARENA_X + p.x * CELL;
     const py = ARENA_Y + p.y * CELL;
+    view.mount.setVisible(false);
     if (!p.alive) {
       sprite.setVisible(false);
       shadow.setVisible(false);
       return;
     }
-    sprite.setPosition(px, py + 7).setDepth(DEPTH.actor + p.y);
-    shadow.setPosition(px, py + 6);
+    if (view.celebrating) return;
+    if (p.motion?.kind === 'tunnel') {
+      this.syncTunnel(p, view, timeMs);
+      return;
+    }
+    const lift = p.motion?.kind === 'hop' ? Math.sin(Math.PI * Math.min(1, p.motion.t / p.motion.dur)) * 14 : 0;
+    const seat = p.mount && p.dyingTimer <= 0 ? SEAT : 0;
+    const flip = p.facing === 'left';
+    sprite.setVisible(true).setPosition(px, py + 7 - lift - seat).setDepth(DEPTH.actor + p.y + (lift > 0 ? 20 : 0));
+    shadow.setVisible(true).setPosition(px, py + 6);
 
     if (p.dyingTimer > 0) {
       if (!view.deathStarted) {
         view.deathStarted = true;
         sprite.anims.stop();
-        sprite.setFrame(BOMBER_FRAMES.dazed).setFlipX(false);
+        sprite.setScale(1).setAlpha(1).setAngle(0).setFrame(BOMBER_FRAMES.dazed).setFlipX(false);
         const tl = this.scene.tweens.chain({
           targets: sprite,
           tweens: [
@@ -315,16 +398,20 @@ export class ArenaView {
       return;
     }
 
-    if (p.moving) {
-      const view3 = p.facing === 'left' || p.facing === 'right' ? 'side' : p.facing;
-      const key = `b${color}-walk-${view3}`;
+    sprite.setScale(1).setAngle(0);
+    const look = p.facing === 'left' || p.facing === 'right' ? 'side' : p.facing;
+    if (p.mount) {
+      this.syncMount(p, view, look, lift, timeMs);
+    } else if (p.moving) {
+      const key = `b${color}-walk-${look}`;
       if (sprite.anims.currentAnim?.key !== key || !sprite.anims.isPlaying) sprite.play(key);
     } else {
       sprite.anims.stop();
-      const f = p.facing === 'up' ? BOMBER_FRAMES.up[0] : p.facing === 'down' ? BOMBER_FRAMES.down[0] : BOMBER_FRAMES.side[0];
-      sprite.setFrame(f);
+      sprite.setFrame(BOMBER_FRAMES[look][0]);
     }
-    sprite.setFlipX(p.facing === 'left');
+    sprite.setFlipX(flip);
+    // Recém-derrubado da montaria: pisca enquanto está protegido.
+    sprite.setAlpha(p.invulnTimer > 0 && Math.floor(timeMs / 60) % 2 ? 0.35 : 1);
 
     // Efeitos de estado: colete pisca branco, doença pisca roxo.
     if (p.vestTimer > 0) {
@@ -339,12 +426,70 @@ export class ArenaView {
     }
   }
 
+  /** Animal sob o piloto sentado. De frente, a cabeça do animal cobre as pernas do piloto. */
+  private syncMount(p: Player, view: ActorView, look: 'down' | 'up' | 'side', lift: number, timeMs: number): void {
+    const { sprite, mount } = view;
+    const key = `mount-${p.mount}`;
+    const acting = timeMs < view.actUntil || p.motion !== null;
+    const bob = p.moving && Math.floor(timeMs / 100) % 2 ? 1 : 0;
+    const back = look === 'side' ? (p.facing === 'left' ? 3 : -3) : 0;
+    mount.setVisible(true).setPosition(sprite.x, sprite.y + SEAT).setFlipX(p.facing === 'left');
+    mount.setDepth(sprite.depth + (look === 'down' ? 0.01 : -0.01));
+    if (acting) {
+      mount.anims.stop();
+      mount.setTexture(key, MOUNT_FRAMES.act[look]);
+    } else if (p.moving) {
+      const anim = `${key}-${look}`;
+      if (mount.anims.currentAnim?.key !== anim || !mount.anims.isPlaying) mount.play(anim);
+    } else {
+      mount.anims.stop();
+      mount.setTexture(key, MOUNT_FRAMES[look][0]);
+    }
+    sprite.anims.stop();
+    sprite.setFrame(BOMBER_FRAMES.sit[look]).setPosition(sprite.x + back, sprite.y - (lift > 0 ? 0 : bob));
+  }
+
+  /** Viagem sob o gelo: mergulha no buraco, rola por um túnel visível e salta pela outra abertura. */
+  private syncTunnel(p: Player, view: ActorView, timeMs: number): void {
+    if (p.motion?.kind !== 'tunnel') return;
+    const m = p.motion;
+    const { sprite, shadow } = view;
+    const pose = tunnelPose(m, this.rules);
+    const at = (q: { x: number; y: number }) => ({ x: ARENA_X + q.x * CELL, y: ARENA_Y + q.y * CELL });
+    const a = at(m.from);
+    const b = at(m.to);
+    const g = this.tunnels;
+    // O tubo aparece ao entrar e some ao sair.
+    const alpha = pose.phase === 'enter' ? pose.u : pose.phase === 'exit' ? 1 - pose.u : 1;
+    for (const [w, color, o] of [[13, 0xe8fbff, 0.75], [11, 0x2a5c94, 0.85], [7, 0x17386a, 0.85]] as const) {
+      g.fillStyle(color, o * alpha);
+      const x0 = Math.min(a.x, b.x) - w / 2;
+      g.fillRect(x0, a.y - w / 2, Math.abs(b.x - a.x) + w, w);
+      if (Math.abs(b.y - a.y) > 1) {
+        const down = b.y > a.y;
+        g.fillRect(b.x - w / 2, down ? a.y + w / 2 : b.y - w / 2, w, Math.abs(b.y - a.y));
+      }
+    }
+    const pos = at(pose);
+    const roll = BOMBER_FRAMES.roll[Math.floor(timeMs / 55) % 4];
+    shadow.setVisible(false);
+    sprite.anims.stop();
+    sprite.clearTint().setVisible(true).setFrame(roll).setFlipX(m.to.x < m.from.x).setDepth(DEPTH.tunnel + 1);
+    // Entrada: gira e encolhe para dentro. Saída: cresce num salto para fora.
+    const size = pose.phase === 'enter' ? 1 - 0.4 * pose.u : pose.phase === 'exit' ? 0.6 + 0.4 * pose.u : 0.6;
+    const jump = pose.phase === 'enter' ? Math.sin(Math.PI * Math.min(1, pose.u * 1.2)) * 6 : pose.phase === 'exit' ? Math.sin(Math.PI * pose.u) * 14 : 0;
+    // O centro da bola fica em y=15 de 24 no quadro: compensa a origem nos pés.
+    sprite.setScale(size).setAlpha(1).setPosition(pos.x, pos.y + 9 * size - jump);
+  }
+
   /** Pose de vitória para o vencedor do round. */
   celebrate(playerId: number): void {
     const view = this.actors.get(playerId);
     if (!view) return;
     const color = this.colors[playerId] ?? 0;
-    view.sprite.clearTint().setFlipX(false).play(`b${color}-win`);
+    view.celebrating = true;
+    view.mount.setVisible(false);
+    view.sprite.clearTint().setScale(1).setAlpha(1).setFlipX(false).play(`b${color}-win`);
     this.scene.tweens.add({ targets: view.sprite, y: view.sprite.y - 6, duration: 180, yoyo: true, repeat: -1, ease: 'Quad.easeOut' });
   }
 }

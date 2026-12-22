@@ -1,6 +1,6 @@
 import { GameRules } from './config';
 import { randomInt } from './rng';
-import { Disease, ItemType, Player, Stats } from './types';
+import { Disease, ItemType, MOUNT_KINDS, Player, Stats } from './types';
 
 /** Sistema de atributos: tudo que altera bombas, alcance, velocidade e habilidades passa por aqui. */
 
@@ -12,12 +12,16 @@ export function initialStats(rules: GameRules): Stats {
     kick: false,
     glove: false,
     remote: false,
-    lineBomb: false,
     pierce: false,
   };
 }
 
 export const DISEASES: readonly Disease[] = ['slow', 'fast', 'reverse', 'diarrhea', 'constipation', 'shortFuse'];
+
+/** Guarda o item em `collected` só quando ele de fato melhora o jogador. */
+function track(player: Player, item: ItemType, improved: boolean): void {
+  if (improved) player.collected.push(item);
+}
 
 /**
  * Aplica o efeito de um item ao jogador. Retorna a doença sorteada, quando houver.
@@ -28,33 +32,43 @@ export function applyItem(player: Player, item: ItemType, rules: GameRules, hold
   const L = rules.limits;
   switch (item) {
     case 'bombUp':
+      track(player, item, s.maxBombs < L.maxBombs);
       s.maxBombs = Math.min(L.maxBombs, s.maxBombs + 1);
       break;
     case 'fireUp':
+      track(player, item, s.fire < L.maxFire);
       s.fire = Math.min(L.maxFire, s.fire + 1);
       break;
     case 'fullFire':
+      track(player, item, s.fire < L.maxFire);
       s.fire = L.maxFire;
       break;
     case 'speedUp':
+      track(player, item, s.speedLevel < L.maxSpeedLevel);
       s.speedLevel = Math.min(L.maxSpeedLevel, s.speedLevel + 1);
       break;
     case 'kick':
+      track(player, item, !s.kick);
       s.kick = true;
       break;
     case 'glove':
+      track(player, item, !s.glove);
       s.glove = true;
       break;
     case 'remote':
+      track(player, item, !s.remote);
+      player.collected = player.collected.filter((c) => c !== 'pierce');
       s.remote = true;
       s.pierce = false;
       break;
     case 'pierce':
+      track(player, item, !s.pierce);
+      player.collected = player.collected.filter((c) => c !== 'remote');
       s.pierce = true;
       s.remote = false;
       break;
-    case 'lineBomb':
-      s.lineBomb = true;
+    case 'egg':
+      player.mount = MOUNT_KINDS[randomInt(holder, MOUNT_KINDS.length)];
       break;
     case 'vest':
       player.vestTimer = rules.vestTime;

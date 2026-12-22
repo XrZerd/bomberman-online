@@ -73,7 +73,7 @@ export function flameFrame(mask: number, center: boolean, frame: number): Px {
 
 const ITEM_BG: Record<ItemType, number> = {
   bombUp: 0x203878, fireUp: 0x203878, speedUp: 0x203878, kick: 0x203878, glove: 0x203878,
-  lineBomb: 0x204a3c, remote: 0x204a3c, pierce: 0x204a3c,
+  egg: 0x3c6a2c, remote: 0x204a3c, pierce: 0x204a3c,
   fullFire: 0x8a1818, vest: 0x2a6a8a, skull: 0x4a1a5a,
 };
 
@@ -131,10 +131,10 @@ function icon(type: ItemType): Px {
       p.line(9, 5, 12, 2, 0xc0c0d0);
       p.rect(12, 1, 2, 2, 0xff3030);
       break;
-    case 'lineBomb':
-      miniBomb(p, 4, 12, 2.6);
-      miniBomb(p, 8, 8.5, 2.6);
-      miniBomb(p, 12, 5, 2.6);
+    case 'egg':
+      p.ellipse(8, 8.5, 4.4, 5.4, (nx, ny) => (nx * 0.5 + ny * 0.8 > 0.5 ? 0xc8b890 : 0xfff8e0));
+      p.ellipse(6, 7, 1.4, 1.4, 0x40b0a0).ellipse(10, 9.5, 1.6, 1.6, 0xf07060).ellipse(7, 11.5, 1.1, 1.1, 0xf0b030);
+      p.set(6, 4, 0xffffff);
       break;
     case 'pierce':
       miniBomb(p, 8, 9, 4.2, 0x2a46b8);

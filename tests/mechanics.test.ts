@@ -190,18 +190,6 @@ describe('bombas e explosões', () => {
     expect(s.bombs).toHaveLength(0);
     expect(s.flames.length).toBeGreaterThan(0);
   });
-
-  it('line bomb coloca as bombas restantes em linha', () => {
-    const s = emptyGame();
-    far(s);
-    s.players[0].stats.lineBomb = true;
-    s.players[0].stats.maxBombs = 4;
-    s.players[0].facing = 'right';
-    placeAt(s, 1, 3, 3);
-    press(s, { 1: { dir: null, bomb: true, action: false } });
-    press(s, { 1: { dir: null, bomb: true, action: false } });
-    expect(s.bombs.map((b) => b.x).sort()).toEqual([3, 4, 5, 6]);
-  });
 });
 
 describe('itens e atributos', () => {

@@ -5,7 +5,7 @@ import { CONTROL_LABELS, ControlAction, DEFAULT_KEYS, keyLabel, saveSettings, se
 import { concreteBackdrop, fadeIn, goTo } from '../ui/backdrop';
 import { MenuBoard, MenuRow } from '../ui/menu';
 
-const ACTIONS: ControlAction[] = ['up', 'down', 'left', 'right', 'bomb', 'action', 'pause'];
+const ACTIONS: ControlAction[] = ['up', 'down', 'left', 'right', 'bomb', 'action', 'mount', 'pause'];
 
 /** Redefinição das teclas: selecione uma ação e pressione a nova tecla. */
 export class ControlsScene extends Phaser.Scene {
@@ -30,7 +30,7 @@ export class ControlsScene extends Phaser.Scene {
     }));
     rows.push({ label: 'PADRÃO', labelStyle: 'big-blue', onSelect: () => this.restoreDefaults() });
     rows.push({ label: 'VOLTAR', onSelect: () => goTo(this, 'Options') });
-    this.board = new MenuBoard(this, rows, { x: 16, y: 22, width: 224, rowHeight: 17, valueWidth: 88, onBack: () => goTo(this, 'Options') });
+    this.board = new MenuBoard(this, rows, { x: 16, y: 22, width: 224, rowHeight: 15, valueWidth: 88, onBack: () => goTo(this, 'Options') });
     this.hint = pixelText(this, 128, 196, 'ENTER PARA MUDAR UMA TECLA', 'small').setOrigin(0.5).setDepth(10);
 
     this.input.keyboard!.on('keydown', (e: KeyboardEvent) => {

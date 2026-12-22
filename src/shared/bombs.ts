@@ -1,6 +1,7 @@
 import { DT, GameRules } from './config';
 import { bombAt, idx, isSolid, itemAt, tileAt } from './grid';
 import { computeBlast } from './explosion';
+import { isAirborne } from './motion';
 import { BELT_DIR, Bomb, DIR_VEC, Dir, Floor, GameState, OPPOSITE, Player, Tile } from './types';
 
 export function activeBombCount(state: GameState, playerId: number): number {
@@ -71,17 +72,18 @@ export function kickBomb(state: GameState, bomb: Bomb, dir: Dir): boolean {
   return true;
 }
 
-function canSlideInto(state: GameState, bomb: Bomb, x: number, y: number): boolean {
+/** `overItems`: bomba chutada passa por cima de itens (e os destrói); a esteira para diante deles. */
+function canSlideInto(state: GameState, bomb: Bomb, x: number, y: number, overItems = true): boolean {
   if (!cellFreeForBomb(state, x, y)) return false;
-  if (itemAt(state, x, y)) return false;
-  return !state.players.some((p) => p.alive && !bomb.passable.includes(p.id) && overlapsCell(p, x, y) &&
+  if (!overItems && itemAt(state, x, y)) return false;
+  return !state.players.some((p) => p.alive && !isAirborne(p) && !bomb.passable.includes(p.id) && overlapsCell(p, x, y) &&
     Math.floor(p.x) === x && Math.floor(p.y) === y);
 }
 
 /** Power Glove: arremessa a bomba sobre a qual o jogador está. */
-export function throwBomb(state: GameState, bomb: Bomb, dir: Dir, rules: GameRules): void {
+export function throwBomb(state: GameState, bomb: Bomb, dir: Dir, rules: GameRules, distance = rules.throwDistance): void {
   bomb.slide = null;
-  bomb.flight = { dir, hopsLeft: rules.throwDistance, totalHops: rules.throwDistance, hopsDone: 0, progress: 0 };
+  bomb.flight = { dir, hopsLeft: distance, totalHops: distance, hopsDone: 0, progress: 0 };
   bomb.passable = [];
   state.events.push({ type: 'bombThrown', x: bomb.x, y: bomb.y });
 }
@@ -138,13 +140,13 @@ export function updateBombMotion(state: GameState, rules: GameRules): void {
       const belt = BELT_DIR[state.floor[bomb.y * state.width + bomb.x] ?? Floor.Plain];
       if (belt) {
         const bv = DIR_VEC[belt];
-        if (canSlideInto(state, bomb, bomb.x + bv.x, bomb.y + bv.y)) bomb.slide = { dir: belt, progress: 0, belt: true };
+        if (canSlideInto(state, bomb, bomb.x + bv.x, bomb.y + bv.y, false)) bomb.slide = { dir: belt, progress: 0, belt: true };
       }
     }
     if (bomb.slide) {
       const s = bomb.slide;
       let v = DIR_VEC[s.dir];
-      if (s.progress === 0 && !canSlideInto(state, bomb, bomb.x + v.x, bomb.y + v.y)) {
+      if (s.progress === 0 && !canSlideInto(state, bomb, bomb.x + v.x, bomb.y + v.y, !s.belt)) {
         if (!bounceOffBumper(state, bomb)) {
           bomb.slide = null;
           continue;
@@ -156,6 +158,7 @@ export function updateBombMotion(state: GameState, rules: GameRules): void {
         bomb.x += v.x;
         bomb.y += v.y;
         s.progress = 0;
+        if (!s.belt) crushItem(state, bomb.x, bomb.y);
         bomb.passable = bomb.passable.filter((id) => {
           const p = state.players.find((pl) => pl.id === id);
           return p !== undefined && overlapsCell(p, bomb.x, bomb.y);
@@ -165,6 +168,14 @@ export function updateBombMotion(state: GameState, rules: GameRules): void {
       }
     }
   }
+}
+
+/** Item atropelado por uma bomba chutada desaparece. */
+function crushItem(state: GameState, x: number, y: number): void {
+  const item = itemAt(state, x, y);
+  if (!item) return;
+  state.items.splice(state.items.indexOf(item), 1);
+  state.events.push({ type: 'itemBurned', x, y });
 }
 
 /** Bomba chutada que encontra um cogumelo volta na direção oposta (se houver espaço). */
@@ -197,9 +208,10 @@ export function tickBombTimers(state: GameState): Bomb[] {
   for (const bomb of state.bombs) {
     if (bomb.flight) continue;
     if (bomb.remote) {
-      // Bombas remotas só explodem por comando ou atingidas por fogo.
+      // Bombas remotas só explodem por comando ou atingidas por fogo. Se o dono perder o controle
+      // (morte ou troca pela perfurante), o pavio volta a correr.
       const owner = state.players.find((p) => p.id === bomb.owner);
-      if (owner && owner.alive && owner.dyingTimer <= 0) continue;
+      if (owner && owner.alive && owner.dyingTimer <= 0 && owner.stats.remote) continue;
     }
     bomb.timer -= DT;
     if (bomb.timer <= 0) due.push(bomb);

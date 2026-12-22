@@ -12,3 +12,6 @@ export * from './ai/bot';
 export * from './net/protocol';
 export * from './net/prediction';
 export * from './floor';
+export * from './motion';
+export * from './mounts';
+export * from './drops';

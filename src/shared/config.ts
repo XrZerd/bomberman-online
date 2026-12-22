@@ -50,6 +50,19 @@ export interface GameRules {
   fuseStep: number;
   /** Tempo em que um trecho de trincheira não reacende. */
   fuseCooldown: number;
+  /** Túneis de gelo: tempo para entrar (e sair) e velocidade do percurso (células/s). */
+  tunnelGate: number;
+  tunnelSpeed: number;
+  /** Proteção depois de perder a montaria. */
+  mountLossInvuln: number;
+  dashSpeed: number;
+  dashMaxTime: number;
+  hopTime: number;
+  /** Distância do chute alto da montaria, em células. */
+  puntDistance: number;
+  pushSpeed: number;
+  /** Tempo em que itens espalhados na morte ignoram o fogo. */
+  scatterProtect: number;
 }
 
 export const DEFAULT_RULES: GameRules = {
@@ -76,6 +89,15 @@ export const DEFAULT_RULES: GameRules = {
   beltSpeed: 1.6,
   fuseStep: 0.05,
   fuseCooldown: 2.5,
+  tunnelGate: 0.3,
+  tunnelSpeed: 9,
+  mountLossInvuln: 1,
+  dashSpeed: 9,
+  dashMaxTime: 3,
+  hopTime: 0.42,
+  puntDistance: 3,
+  pushSpeed: 8,
+  scatterProtect: 1,
 };
 
 export function withRules(overrides: Partial<GameRules>): GameRules {

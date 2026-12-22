@@ -35,7 +35,7 @@ export class GameControls {
   }
 
   private actionOf(code: string): ControlAction | null {
-    for (const a of ['up', 'down', 'left', 'right', 'bomb', 'action', 'pause'] as ControlAction[]) {
+    for (const a of ['up', 'down', 'left', 'right', 'bomb', 'action', 'mount', 'pause'] as ControlAction[]) {
       if (keysFor(a).includes(code)) return a;
     }
     return null;

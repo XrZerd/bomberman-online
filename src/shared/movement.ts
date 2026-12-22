@@ -1,7 +1,6 @@
 import { GameRules } from './config';
 import { tunnelExit, wrapPosition } from './floor';
-import { bombAt, cellOf, isSolid } from './grid';
-import { getStage } from './stages';
+import { bombAt, isSolid } from './grid';
 import { DIR_VEC, Dir, GameState, Player } from './types';
 
 /**
@@ -18,21 +17,15 @@ export interface MoveResult {
   moved: boolean;
 }
 
-/** Célula atravessável pelo jogador (bombas só bloqueiam se ele não estiver sobre elas). */
+/**
+ * Célula atravessável pelo jogador (bombas só bloqueiam se ele não estiver sobre elas).
+ * Personagens nunca bloqueiam uns aos outros.
+ */
 export function walkableFor(state: GameState, player: Player, x: number, y: number): boolean {
   // Fora da arena só passa por túnel: vale a célula do outro lado.
   const exit = tunnelExit(state, x, y);
   if (exit) return walkableFor(state, player, exit.x, exit.y);
   if (isSolid(state, x, y)) return false;
-  if (getStage(state.stageId).solidPlayers) {
-    const mine = cellOf(player);
-    const blocked = state.players.some((o) => {
-      if (o.id === player.id || !o.alive || o.dyingTimer > 0) return false;
-      const c = cellOf(o);
-      return c.x === x && c.y === y && !(mine.x === x && mine.y === y);
-    });
-    if (blocked) return false;
-  }
   const bomb = bombAt(state, x, y);
   if (bomb && !bomb.passable.includes(player.id)) return false;
   return true;

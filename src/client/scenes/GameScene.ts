@@ -28,6 +28,7 @@ export class GameScene extends Phaser.Scene {
   private pauseLayer: Phaser.GameObjects.GameObject[] = [];
   private pendingBomb = false;
   private pendingAction = false;
+  private pendingMount = false;
 
   constructor() {
     super('Game');
@@ -79,7 +80,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private localInput(): PlayerInput {
-    return { dir: this.controls.dir(), bomb: this.pendingBomb, action: this.pendingAction };
+    return { dir: this.controls.dir(), bomb: this.pendingBomb, action: this.pendingAction, mount: this.pendingMount };
   }
 
   update(time: number, deltaMs: number): void {
@@ -89,6 +90,7 @@ export class GameScene extends Phaser.Scene {
       // Bomba/ação pressionadas entre frames valem para o próximo tick da simulação.
       this.pendingBomb ||= this.controls.consume('bomb');
       this.pendingAction ||= this.controls.consume('action');
+      this.pendingMount ||= this.controls.consume('mount');
       this.accumulator += Math.min(deltaMs / 1000, 0.1);
       const events: GameEvent[] = [];
       while (this.accumulator >= DT && this.state.phase === 'playing') {
@@ -96,6 +98,7 @@ export class GameScene extends Phaser.Scene {
         const inputs: Record<number, PlayerInput> = { [LOCAL_PLAYER_ID]: this.localInput() };
         this.pendingBomb = false;
         this.pendingAction = false;
+        this.pendingMount = false;
         for (const bot of this.bots) inputs[bot.playerId] = bot.think(this.state, this.rules);
         step(this.state, inputs, this.rules);
         events.push(...this.state.events);

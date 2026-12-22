@@ -306,8 +306,8 @@ class NetClient {
   }
 
   /** Envia o input de um tick e devolve seu número de sequência (para a predição). */
-  sendInput(dir: Dir | null, bomb: boolean, action: boolean): number {
-    const msg = { seq: ++this.seq, dir, bomb, action };
+  sendInput(dir: Dir | null, bomb: boolean, action: boolean, mount = false): number {
+    const msg = { seq: ++this.seq, dir, bomb, action, mount };
     this.send((s) => s.emit('input', msg));
     return msg.seq;
   }

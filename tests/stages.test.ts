@@ -13,6 +13,7 @@ import {
   step,
   TICK_RATE,
   Tile,
+  tunnelPose,
 } from '../src/shared';
 import { placeAt, run } from './helpers';
 
@@ -55,26 +56,70 @@ describe('fases', () => {
     }
   });
 
-  it('buraco de teletransporte leva a outro buraco e não devolve na hora', () => {
+  it('buraco leva por um túnel visível até outro buraco, sem devolver na hora', () => {
     const s = cleared('ice');
     const holes = cellsWith(s, Floor.Warp);
     expect(holes.length).toBe(6);
     const h = holes[0];
+    const p = s.players[0];
     placeAt(s, 1, h.x - 1, h.y);
+    for (let i = 0; i < 60 && !p.motion; i++) step(s, { 1: move('right') });
+    if (p.motion?.kind !== 'tunnel') throw new Error('não entrou no túnel');
+    const target = { x: Math.floor(p.motion.to.x), y: Math.floor(p.motion.to.y) };
+    expect(holes).toContainEqual(target);
+    expect(target).not.toEqual(h);
+    const phases = new Set<string>();
+    let last = { x: p.x, y: p.y };
     let warped = false;
-    for (let i = 0; i < 60 && !warped; i++) {
-      step(s, { 1: move('right') });
+    for (let i = 0; i < 300 && !warped; i++) {
+      if (p.motion?.kind === 'tunnel') phases.add(tunnelPose(p.motion, DEFAULT_RULES).phase);
+      // Input durante o trajeto não tem efeito e o percurso é contínuo (sem salto).
+      step(s, { 1: { dir: 'left', bomb: true, action: true } });
+      expect(Math.hypot(p.x - last.x, p.y - last.y)).toBeLessThan(0.3);
+      last = { x: p.x, y: p.y };
       warped = s.events.some((e) => e.type === 'warped');
     }
     expect(warped).toBe(true);
-    const p = s.players[0];
-    const landed = holes.find((o) => Math.floor(p.x) === o.x && Math.floor(p.y) === o.y);
-    expect(landed).toBeDefined();
-    expect(landed).not.toEqual(h);
-    // Parado no buraco de chegada, não teleporta de novo.
-    const before = { x: p.x, y: p.y };
+    expect([...phases]).toEqual(['enter', 'ride', 'exit']);
+    expect(s.bombs).toHaveLength(0);
+    expect({ x: Math.floor(p.x), y: Math.floor(p.y) }).toEqual(target);
     run(s, 0.5, { 1: move(null) });
-    expect({ x: p.x, y: p.y }).toEqual(before);
+    expect(p.motion).toBeNull();
+    // Continua andando normalmente depois de sair.
+    const before = { x: p.x, y: p.y };
+    run(s, 0.4, { 1: move(target.x > 7 ? 'left' : 'right') });
+    expect(Math.hypot(p.x - before.x, p.y - before.y)).toBeGreaterThan(0.5);
+  });
+
+  it('dentro do túnel o fogo não atinge; bomba ou parede na saída são resolvidas', () => {
+    const enter = () => {
+      const s = cleared('ice');
+      const h = cellsWith(s, Floor.Warp)[0];
+      placeAt(s, 1, h.x, h.y);
+      step(s, {});
+      const m = s.players[0].motion;
+      if (m?.kind !== 'tunnel') throw new Error('não entrou no túnel');
+      return { s, p: s.players[0], to: { x: Math.floor(m.to.x), y: Math.floor(m.to.y) } };
+    };
+    const a = enter();
+    a.s.flames = a.s.tiles.map((_, i) => ({ x: i % a.s.width, y: Math.floor(i / a.s.width), timer: 0.2, mask: 0, center: false }));
+    a.s.players[1].vestTimer = 5;
+    run(a.s, 2);
+    expect(a.p.alive).toBe(true);
+
+    const b = enter();
+    placeAt(b.s, 2, b.to.x, b.to.y);
+    b.s.players[1].warpLock = idx(b.s, b.to.x, b.to.y);
+    step(b.s, { 2: bomb });
+    for (let i = 0; i < 200 && b.p.motion; i++) step(b.s, {});
+    expect(b.s.bombs[0].passable).toContain(1);
+
+    const c = enter();
+    c.s.tiles[idx(c.s, c.to.x, c.to.y)] = Tile.Wall;
+    for (let i = 0; i < 200 && c.p.motion; i++) step(c.s, {});
+    expect(c.p.dyingTimer).toBe(0);
+    expect(c.s.floor[idx(c.s, Math.floor(c.p.x), Math.floor(c.p.y))]).toBe(Floor.Warp);
+    expect(c.s.tiles[idx(c.s, Math.floor(c.p.x), Math.floor(c.p.y))]).toBe(Tile.Floor);
   });
 
   it('túnel da borda leva ao lado oposto da arena', () => {
@@ -88,19 +133,20 @@ describe('fases', () => {
     expect(Math.floor(s.players[0].x)).toBe(top.x);
   });
 
-  it('no canal um jogador não atravessa o outro', () => {
-    const s = cleared('canal');
-    placeAt(s, 1, 4, 5);
-    placeAt(s, 2, 6, 5);
-    run(s, 1, { 1: move('right') });
-    expect(Math.floor(s.players[0].x)).toBe(5);
-    // Na praça clássica eles se atravessam normalmente.
-    const c = cleared('classic');
-    c.tiles = c.tiles.map((t, i) => (t === Tile.Wall && i % c.width !== 0 && i % c.width !== c.width - 1 && i >= c.width && i < c.tiles.length - c.width ? Tile.Floor : t));
-    placeAt(c, 1, 4, 5);
-    placeAt(c, 2, 6, 5);
-    run(c, 1, { 1: move('right') });
-    expect(Math.floor(c.players[0].x)).toBeGreaterThan(6);
+  it('personagens se atravessam em todas as fases', () => {
+    for (const stage of STAGES) {
+      const s = cleared(stage.id);
+      // Corredor livre na linha 5, sem piso especial.
+      for (let x = 1; x < s.width - 1; x++) {
+        s.tiles[idx(s, x, 5)] = Tile.Floor;
+        s.floor[idx(s, x, 5)] = Floor.Plain;
+      }
+      placeAt(s, 1, 4, 5);
+      placeAt(s, 2, 6, 5);
+      run(s, 1, { 1: move('right') });
+      expect(Math.floor(s.players[0].x), stage.id).toBeGreaterThan(6);
+      expect(s.players[1].x, stage.id).toBe(6.5);
+    }
   });
 
   it('fogo na trincheira corre pelo anel inteiro e elimina quem está nela', () => {

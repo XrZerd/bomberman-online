@@ -1,5 +1,6 @@
 import { DT, GameRules } from './config';
 import { bombAt, cellOf, inBounds, isSolid, itemAt } from './grid';
+import { tunnelDuration } from './motion';
 import { randomInt } from './rng';
 import { BELT_DIR, DIR_BIT, DIRS, DIR_VEC, Dir, Floor, GameState, OPPOSITE, Player, Tile } from './types';
 
@@ -35,29 +36,44 @@ export function beltUnder(state: GameState, p: { x: number; y: number }): Dir | 
   return BELT_DIR[floorAt(state, c.x, c.y)] ?? null;
 }
 
+/** O jogador está sobre um buraco pronto para ser usado? */
+export function atWarp(state: GameState, player: Player): boolean {
+  const c = cellOf(player);
+  const here = c.y * state.width + c.x;
+  return state.floor[here] === Floor.Warp && player.warpLock !== here &&
+    Math.abs(player.x - (c.x + 0.5)) <= 0.2 && Math.abs(player.y - (c.y + 0.5)) <= 0.2;
+}
+
+/** Outros buracos por onde dá para sair agora. */
+export function openWarps(state: GameState, except: number): number[] {
+  const out: number[] = [];
+  state.floor.forEach((f, i) => {
+    if (f !== Floor.Warp || i === except) return;
+    const x = i % state.width;
+    const y = Math.floor(i / state.width);
+    if (!isSolid(state, x, y) && !bombAt(state, x, y)) out.push(i);
+  });
+  return out;
+}
+
 /**
- * Teletransporte: ao chegar perto do centro de um buraco, o jogador sai num outro buraco livre,
- * sorteado. Só volta a funcionar depois que ele sair do buraco de chegada.
+ * Túnel de gelo: quem chega ao centro de um buraco escorrega por baixo do gelo até outro buraco
+ * livre, sorteado (como na fase de referência). A saída só volta a funcionar depois que ele sair dela.
  */
-export function applyWarp(state: GameState, player: Player): void {
+export function applyWarp(state: GameState, player: Player, rules: GameRules): void {
   const c = cellOf(player);
   const here = c.y * state.width + c.x;
   if (player.warpLock !== -1 && player.warpLock !== here) player.warpLock = -1;
-  if (state.floor[here] !== Floor.Warp || player.warpLock === here) return;
-  if (Math.abs(player.x - (c.x + 0.5)) > 0.2 || Math.abs(player.y - (c.y + 0.5)) > 0.2) return;
-  const options: number[] = [];
-  state.floor.forEach((f, i) => {
-    if (f !== Floor.Warp || i === here) return;
-    const x = i % state.width;
-    const y = Math.floor(i / state.width);
-    if (!isSolid(state, x, y) && !bombAt(state, x, y)) options.push(i);
-  });
+  if (!atWarp(state, player)) return;
+  const options = openWarps(state, here);
   if (options.length === 0) return;
-  const to = options[randomInt(state, options.length)];
-  player.x = (to % state.width) + 0.5;
-  player.y = Math.floor(to / state.width) + 0.5;
-  player.warpLock = to;
-  state.events.push({ type: 'warped', player: player.id, x: player.x, y: player.y });
+  const target = options[randomInt(state, options.length)];
+  const from = { x: c.x + 0.5, y: c.y + 0.5 };
+  const to = { x: (target % state.width) + 0.5, y: Math.floor(target / state.width) + 0.5 };
+  player.motion = { kind: 'tunnel', from, to, t: 0, dur: tunnelDuration(from, to, rules) };
+  player.x = from.x;
+  player.y = from.y;
+  state.events.push({ type: 'warpEntered', player: player.id, x: c.x, y: c.y });
 }
 
 /** Trincheira: o fogo que toca um trecho acende os vizinhos, célula a célula. */

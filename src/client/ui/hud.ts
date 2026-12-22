@@ -48,7 +48,7 @@ export class Hud {
       fire: pixelText(scene, 70, y0 + 12, '', 'small').setOrigin(0, 0.5).setDepth(depth + 1),
       speed: pixelText(scene, 102, y0 + 12, '', 'small').setOrigin(0, 0.5).setDepth(depth + 1),
     };
-    const abilityOrder: ItemType[] = ['kick', 'glove', 'remote', 'pierce', 'lineBomb', 'vest', 'skull'];
+    const abilityOrder: ItemType[] = ['kick', 'glove', 'remote', 'pierce', 'vest', 'skull', 'egg'];
     abilityOrder.forEach((type, i) => {
       const img = icon(124 + i * 16, `item-${type}`).setAlpha(0.18);
       this.abilities.set(type, img);
@@ -83,7 +83,7 @@ export class Hud {
     setPixelText(this.stats.fire, s.fire >= this.rules.limits.maxFire ? 'MAX' : String(s.fire));
     setPixelText(this.stats.speed, String(s.speedLevel + 1));
     const on: Record<string, boolean> = {
-      kick: s.kick, glove: s.glove, remote: s.remote, pierce: s.pierce, lineBomb: s.lineBomb, vest: me.vestTimer > 0, skull: me.disease !== null,
+      kick: s.kick, glove: s.glove, remote: s.remote, pierce: s.pierce, egg: me.mount !== null, vest: me.vestTimer > 0, skull: me.disease !== null,
     };
     for (const [k, img] of this.abilities) img.setAlpha(on[k] ? 1 : 0.18);
     setPixelText(this.statusText, me.vestTimer > 0 ? `${Math.ceil(me.vestTimer)}S` : '');

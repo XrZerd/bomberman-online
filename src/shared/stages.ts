@@ -23,8 +23,6 @@ export interface StageDef {
    * `T` túnel na borda.
    */
   layout?: readonly string[];
-  /** Jogadores não atravessam uns aos outros. */
-  solidPlayers?: boolean;
   /** Frase curta sobre a mecânica, exibida na seleção. */
   hint: string;
 }
@@ -36,11 +34,11 @@ const BASE_ITEMS: Partial<Record<ItemType, number>> = {
   kick: 2,
   glove: 2,
   remote: 1,
-  lineBomb: 1,
   pierce: 1,
   fullFire: 1,
   vest: 1,
   skull: 2,
+  egg: 4,
 };
 
 const classicPillar = (x: number, y: number) => x % 2 === 0 && y % 2 === 0;
@@ -58,7 +56,7 @@ const ICE_LAYOUT = flip([
   '#:#:#:#:#:#:#:#',
 ]);
 
-/** Canal: túneis na borda atravessam a arena e ninguém passa por cima de ninguém. */
+/** Canal: túneis na borda atravessam a arena. */
 const CANAL_LAYOUT = flip([
   '###T#######T###',
   '#...:.....:...#',
@@ -128,7 +126,7 @@ export const STAGES: StageDef[] = [
     keepClear: () => false,
     items: { ...BASE_ITEMS, kick: 3 },
     layout: ICE_LAYOUT,
-    hint: 'BURACOS LEVAM A OUTRO BURACO',
+    hint: 'TÚNEIS SOB O GELO',
   },
   {
     id: 'canal',
@@ -139,8 +137,7 @@ export const STAGES: StageDef[] = [
     keepClear: () => false,
     items: { ...BASE_ITEMS, glove: 3 },
     layout: CANAL_LAYOUT,
-    solidPlayers: true,
-    hint: 'TÚNEIS NA BORDA - NINGUÉM ATRAVESSA',
+    hint: 'TÚNEIS LEVAM AO OUTRO LADO',
   },
   {
     id: 'trench',
@@ -161,7 +158,7 @@ export const STAGES: StageDef[] = [
     // Canteiros: pilares em losango em vez de grade completa.
     pillar: (x, y) => classicPillar(x, y) && (x + y) % 4 === 0,
     keepClear: () => false,
-    items: { ...BASE_ITEMS, speedUp: 5, lineBomb: 2, remote: 2 },
+    items: { ...BASE_ITEMS, speedUp: 5, remote: 2 },
     hint: 'CANTEIROS ABERTOS',
   },
   {

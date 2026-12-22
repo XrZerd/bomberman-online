@@ -34,6 +34,7 @@ export class OnlineGameScene extends Phaser.Scene {
   private acc = 0;
   private pendingBomb = false;
   private pendingAction = false;
+  private pendingMount = false;
   private menu: MenuBoard | null = null;
   private menuLayer: Phaser.GameObjects.GameObject[] = [];
   private notice!: Phaser.GameObjects.BitmapText;
@@ -58,7 +59,7 @@ export class OnlineGameScene extends Phaser.Scene {
     this.pending = [];
     this.ack = -1;
     this.acc = 0;
-    this.pendingBomb = this.pendingAction = false;
+    this.pendingBomb = this.pendingAction = this.pendingMount = false;
     this.menu = null;
     this.menuLayer = [];
     this.ended = false;
@@ -127,12 +128,13 @@ export class OnlineGameScene extends Phaser.Scene {
     const menuOpen = this.menu !== null;
     this.pendingBomb ||= !menuOpen && this.controls.consume('bomb');
     this.pendingAction ||= !menuOpen && this.controls.consume('action');
+    this.pendingMount ||= !menuOpen && this.controls.consume('mount');
     this.acc += Math.min(deltaMs / 1000, 0.1);
     while (this.acc >= DT) {
       this.acc -= DT;
       const dir = menuOpen ? null : this.controls.dir();
-      const seq = net.sendInput(dir, this.pendingBomb, this.pendingAction);
-      this.pendingBomb = this.pendingAction = false;
+      const seq = net.sendInput(dir, this.pendingBomb, this.pendingAction, this.pendingMount);
+      this.pendingBomb = this.pendingAction = this.pendingMount = false;
       this.pending.push({ seq, dir });
     }
     if (this.pending.length > 180) this.pending.splice(0, this.pending.length - 180);
@@ -176,6 +178,8 @@ export class OnlineGameScene extends Phaser.Scene {
     s.flames = cur.flames;
     s.breaking = cur.breaking;
     s.items = cur.items;
+    s.pushed = cur.pushed;
+    s.fuses = cur.fuses;
     s.timeLeft = cur.timeLeft;
     s.tick = cur.tick;
     s.phase = cur.phase;
@@ -186,7 +190,10 @@ export class OnlineGameScene extends Phaser.Scene {
       const old = prev?.players.find((o) => o.id === p.id);
       // Teleportes grandes (ex.: novo round) não são interpolados.
       if (!old || Math.abs(old.x - p.x) + Math.abs(old.y - p.y) > 1.5) return p;
-      return { ...p, x: old.x + (p.x - old.x) * t, y: old.y + (p.y - old.y) * t };
+      // Túnel e pulo também avançam entre snapshots.
+      const motion = p.motion && old.motion?.kind === p.motion.kind && old.motion.t < p.motion.t
+        ? { ...p.motion, t: old.motion.t + (p.motion.t - old.motion.t) * t } : p.motion;
+      return { ...p, motion, x: old.x + (p.x - old.x) * t, y: old.y + (p.y - old.y) * t };
     });
     // Jogador local: posição confirmada + inputs ainda não processados (resposta imediata).
     if (this.phase === 'playing') {

@@ -64,10 +64,10 @@ export type ItemType =
   | 'kick'
   | 'glove'
   | 'remote'
-  | 'lineBomb'
   | 'pierce'
   | 'vest'
-  | 'skull';
+  | 'skull'
+  | 'egg';
 
 export type Disease = 'slow' | 'fast' | 'reverse' | 'diarrhea' | 'constipation' | 'shortFuse';
 
@@ -77,6 +77,8 @@ export interface PlayerInput {
   bomb: boolean;
   /** Verdadeiro apenas no tick em que o botão foi pressionado. */
   action: boolean;
+  /** Habilidade da montaria, no tick em que o botão foi pressionado. */
+  mount?: boolean;
 }
 
 export const NO_INPUT: PlayerInput = { dir: null, bomb: false, action: false };
@@ -88,9 +90,42 @@ export interface Stats {
   kick: boolean;
   glove: boolean;
   remote: boolean;
-  lineBomb: boolean;
   pierce: boolean;
 }
+
+/** Montarias, nomeadas pela habilidade: investida, chute alto, linha de bombas, pulo e empurrão. */
+export type MountKind = 'dash' | 'punt' | 'line' | 'hop' | 'push';
+
+export const MOUNT_KINDS: readonly MountKind[] = ['dash', 'punt', 'line', 'hop', 'push'];
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+export interface TunnelMotion {
+  kind: 'tunnel';
+  from: Point;
+  to: Point;
+  t: number;
+  dur: number;
+}
+
+export interface HopMotion {
+  kind: 'hop';
+  from: Point;
+  to: Point;
+  t: number;
+  dur: number;
+}
+
+export interface DashMotion {
+  kind: 'dash';
+  dir: Dir;
+  t: number;
+}
+
+export type Motion = TunnelMotion | HopMotion | DashMotion;
 
 export interface Player {
   id: number;
@@ -110,6 +145,21 @@ export interface Player {
   /** Buraco de onde o jogador acabou de sair (não teleporta de novo até sair dele). -1 = nenhum. */
   warpLock: number;
   diseaseTimer: number;
+  mount: MountKind | null;
+  /** Deslocamento especial em andamento (túnel, pulo ou investida). */
+  motion: Motion | null;
+  /** Proteção curta depois de perder a montaria. */
+  invulnTimer: number;
+  /** Power-ups acumulados, um por item, devolvidos à arena na morte. */
+  collected: ItemType[];
+}
+
+/** Bloco destrutível deslizando depois de empurrado. */
+export interface PushedBlock {
+  x: number;
+  y: number;
+  dir: Dir;
+  progress: number;
 }
 
 export interface BombSlide {
@@ -181,7 +231,12 @@ export type GameEvent =
   | { type: 'bombLanded'; x: number; y: number }
   | { type: 'pressureBlock'; x: number; y: number }
   | { type: 'hurryUp' }
+  | { type: 'warpEntered'; player: number; x: number; y: number }
   | { type: 'warped'; player: number; x: number; y: number }
+  | { type: 'itemScattered'; fromX: number; fromY: number; x: number; y: number; item: ItemType }
+  | { type: 'mounted'; player: number; mount: MountKind }
+  | { type: 'mountLost'; player: number; mount: MountKind; x: number; y: number }
+  | { type: 'mountUsed'; player: number; mount: MountKind }
   | { type: 'fuseLit'; x: number; y: number }
   | { type: 'bombBounced'; x: number; y: number }
   | { type: 'roundEnd'; winner: number | null };
@@ -196,6 +251,7 @@ export interface GameState {
   /** Mecânica de piso por célula (fixa no round). */
   floor: Floor[];
   fuses: FuseCell[];
+  pushed: PushedBlock[];
   /** Item escondido em cada célula (índice y*width+x), revelado quando o bloco quebra. */
   hidden: (ItemType | null)[];
   players: Player[];

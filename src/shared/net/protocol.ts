@@ -83,6 +83,7 @@ export interface InputMessage {
   dir: Dir | null;
   bomb: boolean;
   action: boolean;
+  mount?: boolean;
 }
 
 export interface ClientToServerEvents {
@@ -115,7 +116,7 @@ export function sanitizeInput(raw: unknown): InputMessage | null {
   if (typeof m.seq !== 'number' || !Number.isFinite(m.seq)) return null;
   const dir = m.dir === null || m.dir === undefined ? null : typeof m.dir === 'string' && DIR_SET.has(m.dir) ? (m.dir as Dir) : undefined;
   if (dir === undefined) return null;
-  return { seq: Math.floor(m.seq), dir, bomb: m.bomb === true, action: m.action === true };
+  return { seq: Math.floor(m.seq), dir, bomb: m.bomb === true, action: m.action === true, mount: m.mount === true };
 }
 
 export function sanitizeName(raw: unknown): string {
@@ -164,5 +165,5 @@ export function fromSnapshot(s: Snapshot): GameState {
 }
 
 export function inputOf(m: InputMessage): PlayerInput {
-  return { dir: m.dir, bomb: m.bomb, action: m.action };
+  return { dir: m.dir, bomb: m.bomb, action: m.action, mount: m.mount };
 }

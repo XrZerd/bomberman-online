@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RECONNECT_GRACE, ServerToClientEvents, TICK_RATE } from '../src/shared';
+import { RECONNECT_GRACE, ServerToClientEvents, SnapshotMessage, TICK_RATE, Tile } from '../src/shared';
 import { MAX_INPUT_QUEUE, COUNTDOWN_LOBBY, COUNTDOWN_ROUND, ROUND_END_DELAY, Room, RoomTransport } from '../src/server/Room';
 
 interface Sent {
@@ -80,6 +80,43 @@ describe('sala online', () => {
     expect(room.settings.bots).toBe(2);
     expect(room.settings.roundTime).toBe(120);
     expect(room.members.get(2)!.ready).toBe(false);
+  });
+
+  it('sincroniza montaria, bloco empurrado, túnel e itens espalhados na morte', () => {
+    const { room, sent } = startedRoom();
+    const st = room.state!;
+    // Cada jogador recebe a sua cópia do snapshot: observa pelo jogador 2.
+    const snaps = () => sent.filter((s) => s.event === 'snapshot' && s.to === 2);
+    const last = () => (snaps().at(-1)!.payload as SnapshotMessage).state;
+    const seen = () => snaps().flatMap((s) => (s.payload as SnapshotMessage).events.map((e) => e.type));
+    const p1 = st.players[0];
+    p1.mount = 'push';
+    st.tiles[1 * st.width + 2] = Tile.Block;
+    st.tiles[1 * st.width + 3] = Tile.Floor;
+    st.tiles[1 * st.width + 4] = Tile.Floor;
+    room.receiveInput(1, { seq: 1, dir: 'right', bomb: false, action: false, mount: true });
+    ticks(room, 0.08);
+    expect(last().players[0].mount).toBe('push');
+    expect(last().pushed).toHaveLength(1);
+    room.receiveInput(1, { seq: 2, dir: null, bomb: false, action: false });
+    ticks(room, 1);
+    expect(last().pushed).toHaveLength(0);
+    expect(seen()).toContain('mountUsed');
+
+    p1.motion = { kind: 'tunnel', from: { x: 1.5, y: 1.5 }, to: { x: 3.5, y: 1.5 }, t: 0, dur: 0.8 };
+    ticks(room, 0.2);
+    expect(last().players[0].motion?.kind).toBe('tunnel');
+    ticks(room, 1);
+    expect(last().players[0].motion).toBeNull();
+
+    p1.mount = null;
+    p1.invulnTimer = 0;
+    p1.collected = ['bombUp', 'bombUp', 'bombUp'];
+    st.items = [];
+    st.flames = [{ x: Math.floor(p1.x), y: Math.floor(p1.y), timer: 0.3, mask: 0, center: true }];
+    ticks(room, 0.1);
+    expect(last().items.map((i) => i.type)).toEqual(['bombUp', 'bombUp', 'bombUp']);
+    expect(seen().filter((t) => t === 'itemScattered')).toHaveLength(3);
   });
 
   it('aplica inputs do jogador na simulação e envia snapshots', () => {

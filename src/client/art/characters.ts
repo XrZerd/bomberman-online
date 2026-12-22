@@ -122,12 +122,49 @@ export const BOMBER_FRAMES = {
   side: [6, 7, 8],
   win: [9, 10],
   dazed: 11,
+  /** Sentado na montaria: frente, costas, lado. */
+  sit: { down: 12, up: 13, side: 14 },
+  /** Encolhido, rolando pelo túnel. */
+  roll: [15, 16, 17, 18],
 };
+
+/** Corpo cortado na cintura: as pernas ficam atrás do corpo do animal. */
+function drawSitting(pal: BomberPalette, view: BomberView): Px {
+  const p = drawBomber(pal, view, 0);
+  for (let y = 20; y < 24; y++) for (let x = 0; x < 16; x++) p.clear(x, y);
+  return p;
+}
+
+/** Bola encolhida em quatro ângulos: rosto, pés, nuca e topo passam pela frente conforme gira. */
+function drawRoll(pal: BomberPalette, i: number): Px {
+  const p = new Px(16, 24);
+  const cy = 15;
+  p.ellipse(8, cy, 6.4, 6.4, sphere(pal.head, pal.headDark, pal.headLight));
+  const a = (i / 4) * Math.PI * 2;
+  const at = (offset: number, r: number) => ({ x: 8 + Math.cos(a + offset) * r, y: cy + Math.sin(a + offset) * r });
+  const face = at(0, 2.6);
+  p.ellipse(face.x, face.y, 3, 3, SKIN);
+  for (const o of [-0.35, 0.35]) {
+    const e = at(o, 3.4);
+    p.rect(Math.round(e.x) - 1, Math.round(e.y) - 1, 1, 2, EYE);
+  }
+  const suit = at(Math.PI * 0.75, 3.8);
+  p.ellipse(suit.x, suit.y, 2.6, 2.6, pal.suit);
+  for (const o of [Math.PI * 0.55, Math.PI * 0.95]) {
+    const f = at(o, 5.2);
+    p.ellipse(f.x, f.y, 1.7, 1.7, pal.accent);
+  }
+  const ant = at(-Math.PI * 0.6, 6.4);
+  p.ellipse(ant.x, ant.y, 1.5, 1.5, pal.accent);
+  return p.outline(OUTLINE);
+}
 
 export function bomberSheet(pal: BomberPalette): Px[] {
   const frames: Px[] = [];
   for (const view of ['down', 'up', 'side'] as BomberView[]) for (const s of [0, 1, 2]) frames.push(drawBomber(pal, view, s));
   frames.push(drawBomber(pal, 'down', 0, 'win'), drawBomber(pal, 'down', 1, 'win'), drawBomber(pal, 'down', 0, 'dazed'));
+  for (const view of ['down', 'up', 'side'] as BomberView[]) frames.push(drawSitting(pal, view));
+  for (let i = 0; i < 4; i++) frames.push(drawRoll(pal, i));
   return frames;
 }
 

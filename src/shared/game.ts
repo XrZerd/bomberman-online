@@ -4,17 +4,20 @@ import {
   finishBreaking,
   kickBomb,
   placeBomb,
-  placeLine,
   throwBomb,
   tickBombTimers,
   updateBombMotion,
   updatePassable,
 } from './bombs';
 import { ARENA_HEIGHT, ARENA_WIDTH, DEFAULT_RULES, DT, GameRules } from './config';
-import { bombAt, cellOf, idx, itemAt } from './grid';
-import { applyWarp, beltUnder, updateFuses } from './floor';
+import { bombAt, cellOf, idx, isSolid, itemAt } from './grid';
+import { scatterPowerUps } from './drops';
+import { applyWarp, beltUnder, openWarps, updateFuses } from './floor';
+import { advanceMotion, isAirborne } from './motion';
+import { updatePushed, useMount } from './mounts';
 import { movePlayer } from './movement';
 import { generateArena, getStage, SPAWNS } from './stages';
+import { randomInt } from './rng';
 import { applyItem, canPlaceBombs, effectiveSpeed, initialStats } from './stats';
 import { Dir, GameState, NO_INPUT, OPPOSITE, Player, PlayerInput, Tile } from './types';
 
@@ -52,6 +55,10 @@ export function createGame(opts: GameOptions): GameState {
       disease: null,
       diseaseTimer: 0,
       warpLock: -1,
+      mount: null,
+      motion: null,
+      invulnTimer: 0,
+      collected: [],
     };
   });
   return {
@@ -61,6 +68,7 @@ export function createGame(opts: GameOptions): GameState {
     tiles: arena.tiles,
     floor: arena.floor,
     fuses: [],
+    pushed: [],
     hidden: arena.hidden,
     players,
     bombs: [],
@@ -114,7 +122,23 @@ function killPlayer(state: GameState, player: Player, rules: GameRules): void {
   if (!player.alive || player.dyingTimer > 0) return;
   player.dyingTimer = rules.dyingTime;
   player.moving = false;
+  player.mount = null;
+  player.motion = null;
   state.events.push({ type: 'playerDied', player: player.id });
+  scatterPowerUps(state, player, rules);
+}
+
+/** Atingido pelo fogo: montado, perde só a montaria e ganha um instante de proteção. */
+function hitPlayer(state: GameState, player: Player, rules: GameRules): void {
+  if (player.vestTimer > 0 || player.invulnTimer > 0 || isAirborne(player)) return;
+  if (!player.mount) {
+    killPlayer(state, player, rules);
+    return;
+  }
+  state.events.push({ type: 'mountLost', player: player.id, mount: player.mount, x: player.x, y: player.y });
+  player.mount = null;
+  player.motion = null;
+  player.invulnTimer = rules.mountLossInvuln;
 }
 
 /** Elimina um jogador por motivo externo (ex.: desconexão no online). Usa a mesma animação de morte. */
@@ -127,11 +151,7 @@ function handleActions(state: GameState, player: Player, input: PlayerInput, rul
   const cell = cellOf(player);
   if (input.bomb && canPlaceBombs(player)) {
     const under = bombAt(state, cell.x, cell.y);
-    if (under && player.stats.lineBomb && under.owner === player.id) {
-      placeLine(state, player, cell.x, cell.y, player.facing, rules);
-    } else if (!under) {
-      placeBomb(state, player, cell.x, cell.y, rules);
-    }
+    if (!under) placeBomb(state, player, cell.x, cell.y, rules);
   }
   if (input.action) {
     const under = bombAt(state, cell.x, cell.y);
@@ -142,6 +162,7 @@ function handleActions(state: GameState, player: Player, input: PlayerInput, rul
       if (mine.length > 0) detonate(state, [mine[0]], rules);
     }
   }
+  if (input.mount) useMount(state, player, input.dir ?? player.facing, rules);
 }
 
 function handleMovement(state: GameState, player: Player, dir: Dir | null, rules: GameRules): void {
@@ -166,9 +187,54 @@ function collectItems(state: GameState, player: Player, rules: GameRules): void 
   const cell = cellOf(player);
   const item = itemAt(state, cell.x, cell.y);
   if (!item) return;
+  // Já montado: o ovo fica no chão para outro jogador.
+  if (item.type === 'egg' && player.mount) return;
   state.items.splice(state.items.indexOf(item), 1);
   const disease = applyItem(player, item.type, rules, state);
   state.events.push({ type: 'itemCollected', player: player.id, item: item.type, disease });
+  if (item.type === 'egg' && player.mount) state.events.push({ type: 'mounted', player: player.id, mount: player.mount });
+}
+
+/** Fim do túnel ou do pulo: resolve o que mudou no destino durante o trajeto. */
+function land(state: GameState, player: Player, how: 'tunnel' | 'hop', rules: GameRules): void {
+  let c = cellOf(player);
+  if (isSolid(state, c.x, c.y) && how === 'tunnel') {
+    // A saída foi soterrada: sai por outro buraco ainda aberto.
+    const options = openWarps(state, -1);
+    if (options.length > 0) {
+      const k = options[randomInt(state, options.length)];
+      player.x = (k % state.width) + 0.5;
+      player.y = Math.floor(k / state.width) + 0.5;
+      player.warpLock = k;
+      c = cellOf(player);
+    }
+  }
+  if (isSolid(state, c.x, c.y)) {
+    killPlayer(state, player, rules);
+    return;
+  }
+  const bomb = bombAt(state, c.x, c.y);
+  if (bomb && !bomb.passable.includes(player.id)) bomb.passable.push(player.id);
+  if (how === 'tunnel') state.events.push({ type: 'warped', player: player.id, x: player.x, y: player.y });
+}
+
+/** Movimento do tick: deslocamento especial em andamento ou caminhada normal. */
+function movePhase(state: GameState, player: Player, input: PlayerInput, rules: GameRules): void {
+  if (!isAirborne(player)) handleActions(state, player, input, rules);
+  if (player.motion) {
+    const r = advanceMotion(state, player, rules);
+    if (r.landed) land(state, player, r.landed, rules);
+    else if (r.move?.blockedByBomb && player.stats.kick) {
+      const bomb = bombAt(state, r.move.blockedByBomb.x, r.move.blockedByBomb.y);
+      if (bomb) kickBomb(state, bomb, player.facing);
+    }
+  } else {
+    handleMovement(state, player, input.dir, rules);
+    applyBelt(state, player, rules);
+  }
+  if (isAirborne(player) || player.dyingTimer > 0) return;
+  applyWarp(state, player, rules);
+  if (!isAirborne(player)) collectItems(state, player, rules);
 }
 
 function updatePressure(state: GameState, rules: GameRules): void {
@@ -192,7 +258,7 @@ function updatePressure(state: GameState, rules: GameRules): void {
     state.events.push({ type: 'pressureBlock', x: c.x, y: c.y });
     for (const p of state.players) {
       const pc = cellOf(p);
-      if (p.alive && pc.x === c.x && pc.y === c.y) killPlayer(state, p, rules);
+      if (p.alive && !isAirborne(p) && pc.x === c.x && pc.y === c.y) killPlayer(state, p, rules);
     }
   }
 }
@@ -224,11 +290,8 @@ export function step(state: GameState, inputs: Record<number, PlayerInput>, rule
   for (const player of state.players) {
     if (!player.alive || player.dyingTimer > 0) continue;
     const input = applyDisease(player, inputs[player.id] ?? NO_INPUT);
-    handleActions(state, player, input, rules);
-    handleMovement(state, player, input.dir, rules);
-    applyBelt(state, player, rules);
-    applyWarp(state, player);
-    collectItems(state, player, rules);
+    if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - DT);
+    movePhase(state, player, input, rules);
     if (player.vestTimer > 0) player.vestTimer = Math.max(0, player.vestTimer - DT);
     if (player.disease) {
       player.diseaseTimer -= DT;
@@ -239,6 +302,7 @@ export function step(state: GameState, inputs: Record<number, PlayerInput>, rule
     }
   }
 
+  updatePushed(state, rules);
   updatePassable(state);
   updateBombMotion(state, rules);
   detonate(state, [...tickBombTimers(state), ...bombsInFlames(state)], rules);
@@ -252,9 +316,9 @@ export function step(state: GameState, inputs: Record<number, PlayerInput>, rule
   for (const item of state.items) if (item.protect > 0) item.protect -= DT;
 
   for (const p of state.players) {
-    if (!p.alive || p.dyingTimer > 0 || p.vestTimer > 0) continue;
+    if (!p.alive || p.dyingTimer > 0) continue;
     const c = cellOf(p);
-    if (state.flames.some((f) => f.x === c.x && f.y === c.y)) killPlayer(state, p, rules);
+    if (state.flames.some((f) => f.x === c.x && f.y === c.y)) hitPlayer(state, p, rules);
   }
 
   updatePressure(state, rules);
