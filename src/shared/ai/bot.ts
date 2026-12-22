@@ -4,8 +4,10 @@ import { computeBlast } from '../explosion';
 import { bombAt, cellOf, isSolid, tileAt } from '../grid';
 import { nextRandom } from '../rng';
 import { canPlaceBombs, effectiveSpeed } from '../stats';
-import { Bomb, DIRS, DIR_VEC, Dir, GameState, Player, PlayerInput, Tile } from '../types';
+import { isAirborne } from '../motion';
+import { Bomb, DIRS, OPPOSITE, DIR_VEC, Dir, Floor, GameState, Player, PlayerInput, Tile } from '../types';
 import { computeDanger } from './danger';
+import { mountAttack, mountEscape, RemoteTrigger } from './tactics';
 
 export interface BotProfile {
   /** Ticks entre decisões (menor = reage mais rápido). */
@@ -50,6 +52,8 @@ function search(state: GameState, start: number, danger: Float32Array, secPerCel
     const cur = queue[qi];
     const cx = cur % state.width;
     const cy = Math.floor(cur / state.width);
+    // Um buraco leva para longe: serve de destino, não de passagem.
+    if (cur !== start && state.floor[cur] === Floor.Warp) continue;
     for (const d of DIRS) {
       const nx = cx + DIR_VEC[d].x;
       const ny = cy + DIR_VEC[d].y;
@@ -57,7 +61,7 @@ function search(state: GameState, start: number, danger: Float32Array, secPerCel
       if (dist[k] !== -1 || isSolid(state, nx, ny) || bombAt(state, nx, ny)) continue;
       const arrive = (dist[cur] + 1) * secPerCell;
       const dz = danger[k];
-      if (strict ? dz !== Infinity : dz <= arrive + margin) continue;
+      if (dz === 0 || (strict ? dz !== Infinity : dz <= arrive + margin)) continue;
       dist[k] = dist[cur] + 1;
       parent[k] = cur;
       queue.push(k);
@@ -84,7 +88,12 @@ export class BotBrain {
   private cooldown = 0;
   private waypoint: number | null = null;
   private wantBomb = false;
-  private wantAction = false;
+  private wantMount: Dir | null = null;
+  private triggerTimer = 0;
+  /** Ticks parado, e ticks restantes ignorando bombas remotas alheias para sair do lugar. */
+  private idle = 0;
+  private daring = 0;
+  private readonly remote = new RemoteTrigger();
   private stuck = 0;
   private lastPos = { x: 0, y: 0 };
   private panicTimer = -1;
@@ -101,13 +110,28 @@ export class BotBrain {
     const me = state.players.find((p) => p.id === this.playerId);
     if (!me || !me.alive || me.dyingTimer > 0) return { dir: null, bomb: false, action: false };
 
+    this.remote.track(state, me);
+    // No túnel, no pulo ou na investida não há o que decidir.
+    if (me.motion) {
+      this.waypoint = null;
+      this.stuck = 0;
+      return { dir: null, bomb: false, action: false };
+    }
+
     const moved = Math.abs(me.x - this.lastPos.x) + Math.abs(me.y - this.lastPos.y) > 1e-4;
     this.lastPos = { x: me.x, y: me.y };
     this.stuck = moved || this.waypoint === null ? 0 : this.stuck + 1;
 
-    const danger = computeDanger(state);
+    // Bombas remotas alheias podem nunca explodir: depois de esperar um pouco, arrisca passar.
+    this.idle = moved ? 0 : this.idle + 1;
+    if (this.idle > 75) {
+      this.idle = 0;
+      this.daring = 150;
+    }
+    if (this.daring > 0) this.daring--;
     const cell = cellOf(me);
     const here = cell.y * state.width + cell.x;
+    const danger = this.assess(state, me, []);
     const threatened = danger[here] !== Infinity;
 
     // Reflexo: o perigo só é percebido depois de alguns ticks.
@@ -130,10 +154,30 @@ export class BotBrain {
       this.stuck = 0;
     }
 
-    const input: PlayerInput = { dir: this.dirTo(state, me), bomb: this.wantBomb, action: this.wantAction };
+    // Contador próprio: `cooldown` é reiniciado a cada novo plano.
+    let action = false;
+    if (--this.triggerTimer <= 0) {
+      this.triggerTimer = this.profile.reaction;
+      action = !this.wantBomb && this.remote.shouldDetonate(state, me, this.waypoint);
+    }
+    // Controles invertidos: depois de um instante confuso, o bot compensa.
+    let dir = this.wantMount ?? this.dirTo(state, me);
+    if (dir && me.disease === 'reverse' && me.diseaseTimer < rules.diseaseTime - 1.5) dir = OPPOSITE[dir];
+    const input: PlayerInput = { dir, bomb: this.wantBomb, action, mount: this.wantMount !== null };
     this.wantBomb = false;
-    this.wantAction = false;
+    this.wantMount = null;
     return input;
+  }
+
+  /** Mapa de perigo do ponto de vista do bot: cair num buraco também é uma fuga. */
+  private assess(state: GameState, me: Player, extra: Bomb[]): Float32Array {
+    const danger = computeDanger(state, extra, me.id, this.daring > 0);
+    const c = cellOf(me);
+    const here = c.y * state.width + c.x;
+    state.floor.forEach((f, i) => {
+      if (f === Floor.Warp && i !== here && danger[i] !== 0) danger[i] = Infinity;
+    });
+    return danger;
   }
 
   private dirTo(state: GameState, me: Player): Dir | null {
@@ -164,7 +208,13 @@ export class BotBrain {
 
     // 1. Fugir do perigo.
     if (danger[start] !== Infinity) {
-      const s = search(state, start, danger, secPerCell, margin, false);
+      let s = search(state, start, danger, secPerCell, margin, false);
+      // Nenhuma saída a tempo: melhor arriscar do que ficar parado esperando.
+      const safe = s.dist.some((d, k) => d >= 0 && danger[k] === Infinity);
+      if (!safe) {
+        this.wantMount = mountEscape(state, me, danger, rules);
+        s = search(state, start, danger, secPerCell, -Infinity, false);
+      }
       let best = -1;
       let bestScore = -Infinity;
       for (let k = 0; k < s.dist.length; k++) {
@@ -182,25 +232,24 @@ export class BotBrain {
       return;
     }
 
-    // 2. Detonar bombas remotas quando um inimigo estiver na área.
-    if (me.stats.remote) {
-      for (const b of state.bombs.filter((bb) => bb.owner === me.id && bb.remote && !bb.flight)) {
-        const blast = computeBlast(state, b.x, b.y, b.fire, b.pierce);
-        const hitsEnemy = state.players.some(
-          (p) => p.id !== me.id && p.alive && p.dyingTimer <= 0 && blast.cells.some((c) => c.x === Math.floor(p.x) && c.y === Math.floor(p.y)),
-        );
-        const hitsMe = blast.cells.some((c) => c.x === cell.x && c.y === cell.y);
-        if (hitsEnemy && !hitsMe) this.wantAction = true;
+    // 2. Atacar com a montaria.
+    if (me.mount && nextRandom(this.holder) < this.profile.aggression * 0.5) {
+      this.wantMount = mountAttack(state, me, rules, (d2) =>
+        search(state, start, d2, secPerCell, margin, false).dist.some((d, k) => d > 0 && d2[k] === Infinity));
+      if (this.wantMount) {
+        this.waypoint = null;
+        return;
       }
     }
 
     // 3. Colocar bomba se houver alvo e rota de fuga.
+    let bombHere = true;
     if (this.shouldBomb(state, me, cell) && nextRandom(this.holder) < this.profile.aggression + this.boldness(state, rules) * 0.3) {
       const hyp: Bomb = {
         id: -1, owner: me.id, x: cell.x, y: cell.y, timer: rules.fuseTime, fire: me.stats.fire,
         pierce: me.stats.pierce, remote: false, passable: [me.id], slide: null, flight: null,
       };
-      const d2 = computeDanger(state, [hyp]);
+      const d2 = this.assess(state, me, [hyp]);
       const s = search(state, start, d2, secPerCell, margin * (nextRandom(this.holder) < this.profile.blunder ? -1 : 1), false);
       let escape = -1;
       let bestDist = Infinity;
@@ -216,6 +265,8 @@ export class BotBrain {
         this.waypoint = firstStep(s, start, escape);
         return;
       }
+      // Sem rota de fuga, ficar aqui não adianta: procura outro lugar.
+      bombHere = false;
     }
 
     // 4. Procurar objetivo seguro: itens, blocos para quebrar ou inimigos.
@@ -228,10 +279,11 @@ export class BotBrain {
       const y = Math.floor(k / state.width);
       let score = Infinity;
       const item = state.items.find((it) => it.x === x && it.y === y);
-      if (item && item.type !== 'skull') score = s.dist[k] - 8;
-      else if (this.nearBlock(state, x, y)) score = s.dist[k] + 2 + (k === start ? 0 : 0.5);
-      const enemy = state.players.find((p) => p.id !== me.id && p.alive && p.dyingTimer <= 0 && Math.floor(p.x) === x && Math.floor(p.y) === y);
-      if (enemy) score = Math.min(score, s.dist[k] + 6 - this.profile.aggression * 4 - this.boldness(state, rules) * 10);
+      if (item && item.type !== 'skull' && !(item.type === 'egg' && me.mount)) score = s.dist[k] - 8;
+      else if (canPlaceBombs(me) && (k !== start || bombHere) && this.nearBlock(state, x, y)) score = s.dist[k] + 2 + (k === start ? 0 : 0.5);
+      else if (state.floor[k] === Floor.Warp && k !== start) score = s.dist[k] + 12;
+      const enemy = state.players.find((p) => p.id !== me.id && p.alive && p.dyingTimer <= 0 && !isAirborne(p) && Math.floor(p.x) === x && Math.floor(p.y) === y);
+      if (enemy && k !== start) score = Math.min(score, s.dist[k] + 6 - this.profile.aggression * 4 - this.boldness(state, rules) * 10);
       if (state.items.some((it) => it.type === 'skull' && it.x === x && it.y === y)) score = Infinity;
       if (score < bestScore) {
         bestScore = score;

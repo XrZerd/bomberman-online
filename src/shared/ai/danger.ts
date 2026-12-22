@@ -2,21 +2,28 @@ import { DEFAULT_RULES } from '../config';
 import { computeBlast } from '../explosion';
 import { Bomb, DIRS, DIR_VEC, Floor, GameState } from '../types';
 
-/** Tempo considerado para bombas remotas (podem ser detonadas a qualquer momento). */
-const REMOTE_ASSUMED = 0.4;
+/** Tempo considerado para bombas remotas de outros jogadores (podem explodir a qualquer momento). */
+const REMOTE_ASSUMED = 1;
+/** A própria bomba remota só explode quando o dono quiser: há tempo de sobra para sair da área. */
+const REMOTE_OWN = 3;
 
 /**
  * Mapa de perigo: para cada célula, em quantos segundos ela será atingida por fogo.
  * Infinity = segura; 0 = chama ativa. Considera reações em cadeia.
+ * `controllerId`: jogador que faz a pergunta, dono das próprias bombas remotas.
+ * `ignoreForeignRemote`: arrisca atravessar a área de bombas remotas alheias, que podem nunca explodir.
  */
-export function computeDanger(state: GameState, extraBombs: Bomb[] = []): Float32Array {
+export function computeDanger(state: GameState, extraBombs: Bomb[] = [], controllerId = -1, ignoreForeignRemote = false): Float32Array {
   const danger = new Float32Array(state.width * state.height).fill(Infinity);
   for (const f of state.flames) danger[f.y * state.width + f.x] = 0;
   for (const b of state.breaking) danger[b.y * state.width + b.x] = 0;
 
-  const bombs = [...state.bombs.filter((b) => !b.flight), ...extraBombs];
+  const bombs = [
+    ...state.bombs.filter((b) => !b.flight && !(ignoreForeignRemote && b.remote && b.owner !== controllerId)),
+    ...extraBombs,
+  ];
   const time = new Map<Bomb, number>();
-  for (const b of bombs) time.set(b, b.remote ? Math.min(b.timer, REMOTE_ASSUMED) : b.timer);
+  for (const b of bombs) time.set(b, b.remote ? (b.owner === controllerId ? REMOTE_OWN : REMOTE_ASSUMED) : b.timer);
   const blasts = new Map(bombs.map((b) => [b, computeBlast(state, b.x, b.y, b.fire, b.pierce)]));
 
   // Propaga os tempos de detonação pela cadeia até estabilizar.
@@ -45,6 +52,31 @@ export function computeDanger(state: GameState, extraBombs: Bomb[] = []): Float3
   }
   spreadAlongFuses(state, danger);
   return danger;
+}
+
+/** Todas as células atingidas se `first` explodir agora, incluindo a cadeia e a trincheira. */
+export function chainCells(state: GameState, first: Bomb): Set<number> {
+  const cells = new Set<number>();
+  const done = new Set<number>([first.id]);
+  const queue = [first];
+  let fuse = false;
+  while (queue.length > 0) {
+    const b = queue.pop()!;
+    const blast = computeBlast(state, b.x, b.y, b.fire, b.pierce);
+    for (const c of blast.cells) {
+      const k = c.y * state.width + c.x;
+      cells.add(k);
+      fuse ||= state.floor[k] === Floor.Fuse;
+    }
+    for (const id of blast.bombIds) {
+      const other = state.bombs.find((o) => o.id === id);
+      if (!other || done.has(id)) continue;
+      done.add(id);
+      queue.push(other);
+    }
+  }
+  if (fuse) state.floor.forEach((f, i) => f === Floor.Fuse && cells.add(i));
+  return cells;
 }
 
 /** Trincheira: fogo que chega a um trecho corre pelo anel; o perigo se propaga com o atraso do pavio. */
