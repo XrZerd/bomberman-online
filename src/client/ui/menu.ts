@@ -25,6 +25,9 @@ export interface MenuBoardOptions {
   onBack?: () => void;
 }
 
+/** Início da área de texto, logo depois da coluna reservada ao cursor. */
+const LABEL_X = 25;
+
 /**
  * Painel de menu em forma de lousa verde, com linhas divididas e um cursor-bomba animado.
  * Funciona com teclado e mouse.
@@ -32,6 +35,7 @@ export interface MenuBoardOptions {
 export class MenuBoard {
   readonly container: Phaser.GameObjects.Container;
   private cursor = 0;
+  private labelAreas: number[] = [];
   private labels: Phaser.GameObjects.BitmapText[] = [];
   private values: (Phaser.GameObjects.BitmapText | null)[] = [];
   private readonly pointer: Phaser.GameObjects.Sprite;
@@ -56,13 +60,17 @@ export class MenuBoard {
       g.fillStyle(0x1c4420, 1).fillRect(4, y + 1, w - 8, 1);
     }
     g.fillStyle(0xe8e8ec, 1).fillRect(22, 4, 1, rows.length * this.rowH);
-    if (this.valueW > 0) g.fillRect(w - 4 - this.valueW, 4, 1, rows.length * this.rowH);
+    if (this.valueW > 0) {
+      rows.forEach((row, i) => row.value && g.fillRect(w - 4 - this.valueW, 4 + i * this.rowH, 1, this.rowH));
+    }
     this.container.add(g);
 
     rows.forEach((row, i) => {
       const cy = 4 + i * this.rowH + Math.floor(this.rowH / 2) + 1;
       const labelArea = w - 26 - (this.valueW > 0 ? this.valueW + 4 : 4);
-      const label = pixelText(scene, 24 + labelArea / 2, cy, this.text(row.label), row.labelStyle ?? 'big-orange').setOrigin(0.5);
+      const label = pixelText(scene, 0, cy, this.text(row.label), row.labelStyle ?? 'big-orange').setOrigin(0.5);
+      // Linhas sem valor usam a largura toda; as demais, só a coluna do rótulo.
+      this.labelAreas.push(row.value ? labelArea : w - 30);
       this.labels.push(label);
       this.container.add(label);
       if (row.value) {
@@ -116,6 +124,7 @@ export class MenuBoard {
     this.rows.forEach((row, i) => {
       const disabled = row.disabled?.() ?? false;
       setPixelText(this.labels[i], this.text(row.label));
+      this.placeLabel(i);
       this.labels[i].setAlpha(disabled ? 0.45 : 1);
       const v = this.values[i];
       if (v && row.value) {
@@ -124,6 +133,15 @@ export class MenuBoard {
       }
     });
     this.pointer.y = 4 + this.cursor * this.rowH + Math.floor(this.rowH / 2) + 1;
+  }
+
+  /** Centraliza o rótulo na sua área sem nunca invadir a coluna do cursor. */
+  private placeLabel(i: number): void {
+    const label = this.labels[i];
+    const area = this.labelAreas[i];
+    label.setScale(1);
+    label.setScale(Math.min(1, area / label.width));
+    label.x = LABEL_X + area / 2;
   }
 
   handle(a: NavAction): void {

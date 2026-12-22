@@ -10,6 +10,9 @@ interface TitleItem {
   scene: string;
 }
 
+const MENU_Y = 124;
+const MENU_ROW = 18;
+
 const ITEMS: TitleItem[] = [
   { label: 'JOGAR SOLO', scene: 'SoloSetup' },
   { label: 'JOGAR ONLINE', scene: 'Online' },
@@ -22,6 +25,8 @@ export class TitleScene extends Phaser.Scene {
   private started = false;
   private cursor = 0;
   private items: Phaser.GameObjects.BitmapText[] = [];
+  /** Meia largura do item mais longo: o cursor fica numa coluna fixa, fora de todos os textos. */
+  private pointerX = 0;
   private pointer!: Phaser.GameObjects.Sprite;
   private prompt!: Phaser.GameObjects.BitmapText;
   private clouds: Phaser.GameObjects.Image[] = [];
@@ -61,13 +66,14 @@ export class TitleScene extends Phaser.Scene {
     pixelText(this, SCREEN_W / 2, SCREEN_H - 10, '(C) 2026 PROJETO BOMBER ONLINE', 'small').setOrigin(0.5);
 
     ITEMS.forEach((item, i) => {
-      const t = pixelText(this, SCREEN_W / 2 + 8, 124 + i * 18, item.label, 'big-orange').setOrigin(0.5).setVisible(false);
+      const t = pixelText(this, SCREEN_W / 2 + 8, MENU_Y + i * MENU_ROW, item.label, 'big-orange').setOrigin(0.5).setVisible(false);
       t.setInteractive({ useHandCursor: true });
       t.on('pointerover', () => this.started && this.moveTo(i));
       t.on('pointerdown', () => (this.started ? (this.moveTo(i), this.choose()) : this.start()));
       this.items.push(t);
     });
-    this.pointer = this.add.sprite(0, 0, 'bomb-normal').play('bomb-normal').setVisible(false);
+    this.pointerX = SCREEN_W / 2 + 8 - Math.max(...this.items.map((t) => t.width)) / 2 - 16;
+    this.pointer = this.add.sprite(this.pointerX, MENU_Y, 'bomb-normal').play('bomb-normal').setVisible(false);
 
     onMenuNav(this, (a) => {
       unlockAudio();
@@ -119,6 +125,7 @@ export class TitleScene extends Phaser.Scene {
       this.tweens.add({ targets: t, alpha: 1, x: { from: t.x + 30, to: t.x }, duration: 220, delay: i * 60 });
     });
     this.pointer.setVisible(true);
+    this.tweens.add({ targets: this.pointer, x: this.pointerX - 2, duration: 260, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.moveTo(this.cursor, true);
   }
 
@@ -126,8 +133,8 @@ export class TitleScene extends Phaser.Scene {
     if (i !== this.cursor && !silent) playSfx('move');
     this.cursor = i;
     this.items.forEach((t, k) => t.setFont(k === i ? 'font-big-orange' : 'font-big-white'));
-    const t = this.items[i];
-    this.pointer.setPosition(t.x - t.width / 2 - 14, t.y);
+    // Posição pela grade do menu, não pelo texto: ele ainda pode estar animando a entrada.
+    this.pointer.setY(MENU_Y + i * MENU_ROW);
   }
 
   private choose(): void {
