@@ -2,7 +2,9 @@
 
 Jogo 2D de arena com bombas, em estilo 16 bits, inspirado nos clássicos da era Super Nintendo.
 Toda a arte, a fonte, os efeitos sonoros e as músicas são **originais e gerados em código**:
-não há sprites, áudio ou mapas extraídos de jogos existentes.
+não há sprites, áudio ou mapas extraídos de jogos existentes neste repositório nem na versão publicada.
+Em desenvolvimento (`npm run dev`), folhas de sprites colocadas em `references/` substituem parte da arte, só localmente
+(ver `docs/VISUAL_REFERENCES.md`).
 
 > Estado atual: **singleplayer jogável contra bots** e **multiplayer online em desenvolvimento** (salas com código, lobby e partidas de 2 a 4 jogadores já funcionam).
 

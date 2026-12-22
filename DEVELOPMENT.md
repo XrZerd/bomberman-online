@@ -92,6 +92,13 @@ Falta:
 - Canvas: centralização feita só pelo Phaser, e nova medição a cada mudança do contêiner (`main.ts`).
 - Menus: cursor em coluna reservada. Código da sala em fonte monoespaçada própria (0 cortado, 1 e I com serifa).
 
+## Sprites locais (concluído)
+
+- Em `npm run dev`, personagens, montarias, bombas, chamas e itens usam as folhas de `references/` (mapa em
+  `docs/VISUAL_REFERENCES.md`). Cenários, HUD, menus, ovo e fumaça continuam com a arte do projeto.
+- A morte usa a animação desenhada da folha; sem ela, vale a deformação com giro da arte própria.
+- `src/client/art/artSet.ts` guarda o que muda entre os dois conjuntos (altura do assento, nomes, pulso da bomba).
+
 ## Próximas etapas
 
 3. **Etapa 4 — Polimento:** gelo escorregadio, mais arenas,
@@ -115,6 +122,8 @@ Falta:
   Bots e jogadores usam a mesma interface, o que vale também para o servidor.
 - **Estado serializável:** apenas arrays e objetos simples (sem `Set`/`Map`), pronto para snapshots.
 - **RNG no estado** (mulberry32) para partidas reproduzíveis.
+- **Sprites locais fora do build:** o `BootScene` só importa `src/client/art/local/` quando `import.meta.env.DEV`
+  é verdadeiro; no build o módulo é descartado e nenhuma imagem é copiada. As texturas mantêm as mesmas chaves e quadros.
 - **Arte procedural:** todos os sprites são desenhados com uma pequena API de pixels
   (`art/pixel.ts`), garantindo originalidade e facilidade de variar paletas.
 - Itens escondidos em **quantidade fixa por arena** (em vez de sorteio a cada bloco), o que deixa

@@ -50,7 +50,7 @@ desktop.ini
 *.smc
 *.rom
 
-# Folhas de sprites extraídas dos jogos originais: só consulta local, nunca publicar
+# Folhas de sprites extraídas dos jogos originais: só uso local, nunca publicar
 references/visual/super-bomberman-2/bomberman-sprite-sheet.png
 references/visual/super-bomberman-2/bombs.png
 references/visual/super-bomberman-2/items.png

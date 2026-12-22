@@ -92,6 +92,13 @@ export class Px {
     return this;
   }
 
+  /** Copia um retângulo para uma nova tela. */
+  crop(x: number, y: number, w: number, h: number): Px {
+    const p = new Px(w, h);
+    for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) p.set(xx, yy, this.get(x + xx, y + yy));
+    return p;
+  }
+
   clone(): Px {
     const p = new Px(this.w, this.h);
     p.buf.set(this.buf);

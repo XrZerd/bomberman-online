@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
 import { BELT_DIR, Bomb, DEFAULT_RULES, DIR_VEC, Floor, tunnelPose, GameEvent, GameRules, GameState, getStage, MountKind, Player, StageTheme, Tile } from '../../shared';
 import { BOMBER_FRAMES, ROLL_CENTER } from '../art/characters';
-import { MOUNT_FRAMES, MOUNT_NAMES } from '../art/mounts';
+import { artSet } from '../art/artSet';
+import { MOUNT_FRAMES } from '../art/mounts';
 import { flameFrameIndex, FLAME_FRAMES } from '../art';
 import { pixelText, setPixelText } from '../art/font';
+import { SCREEN_W } from '../art/scenery';
 
 export const CELL = 16;
 export const ARENA_X = 8;
@@ -25,9 +27,6 @@ interface ActorView {
   actUntil: number;
   celebrating: boolean;
 }
-
-/** Células acima do assento em que o piloto é desenhado (pixels). */
-const SEAT = 7;
 
 /**
  * Desenha um GameState com sprites do Phaser. Não altera o estado: só lê e reage aos eventos.
@@ -141,7 +140,7 @@ export class ArenaView {
         const p = state.players.find((pl) => pl.id === e.player);
         if (p) {
           this.puff(p.x, p.y);
-          this.floatText(p.x, p.y, MOUNT_NAMES[e.mount]);
+          this.floatText(p.x, p.y, artSet.mountNames[e.mount]);
         }
       }
       if (e.type === 'mountUsed') {
@@ -162,12 +161,15 @@ export class ArenaView {
 
   private floatText(cx: number, cy: number, text: string): void {
     const t = pixelText(this.scene, ARENA_X + cx * CELL, ARENA_Y + cy * CELL - 22, text, 'small-yellow').setOrigin(0.5, 1).setDepth(DEPTH.fx);
+    // Perto das bordas, o texto é deslocado para caber na tela.
+    const half = Math.ceil(t.width / 2) + 2;
+    t.x = Phaser.Math.Clamp(t.x, half, SCREEN_W - half);
     this.scene.tweens.add({ targets: t, y: t.y - 10, alpha: { from: 1, to: 0 }, duration: 900, ease: 'Quad.easeIn', onComplete: () => t.destroy() });
   }
 
   /** Montaria perdida: é lançada para cima e some. */
   private throwMount(cx: number, cy: number, kind: MountKind): void {
-    const s = this.scene.add.sprite(ARENA_X + cx * CELL, ARENA_Y + cy * CELL + 7, `mount-${kind}`, MOUNT_FRAMES.act.down).setOrigin(0.5, 1).setDepth(DEPTH.fx);
+    const s = this.scene.add.sprite(ARENA_X + cx * CELL, ARENA_Y + cy * CELL + 7, `mount-${kind}`, artSet.mountLostFrame).setOrigin(0.5, 1).setDepth(DEPTH.fx);
     this.scene.tweens.add({ targets: s, y: s.y - 26, duration: 260, ease: 'Quad.easeOut' });
     this.scene.tweens.add({ targets: s, angle: 200, alpha: { from: 1, to: 0 }, duration: 520, onComplete: () => s.destroy() });
     this.puff(cx, cy);
@@ -320,7 +322,7 @@ export class ArenaView {
         // Pulsa mais rápido conforme o pavio acaba.
         const urgency = b.remote ? 0.3 : 1 - Math.max(0, b.timer) / this.rules.fuseTime;
         const pulse = Math.sin(timeMs * (0.008 + urgency * 0.03));
-        s.setScale(1 + pulse * 0.07, 1 - pulse * 0.07);
+        if (artSet.bombPulse) s.setScale(1 + pulse * 0.07, 1 - pulse * 0.07);
         s.setTint(urgency > 0.8 && Math.floor(timeMs / 60) % 2 === 0 ? 0xff9090 : 0xffffff);
       }
     }
@@ -373,16 +375,24 @@ export class ArenaView {
       return;
     }
     const lift = p.motion?.kind === 'hop' ? Math.sin(Math.PI * Math.min(1, p.motion.t / p.motion.dur)) * 14 : 0;
-    const seat = p.mount && p.dyingTimer <= 0 ? SEAT : 0;
+    const look = p.facing === 'left' || p.facing === 'right' ? 'side' : p.facing;
+    const seat = p.mount && p.dyingTimer <= 0 ? artSet.seat[look] : 0;
     const flip = p.facing === 'left';
     sprite.setVisible(true).setPosition(px, py + 7 - lift - seat).setDepth(DEPTH.actor + p.y + (lift > 0 ? 20 : 0));
     shadow.setVisible(true).setPosition(px, py + 6);
 
     if (p.dyingTimer > 0) {
+      const deathAnim = `b${color}-death`;
+      const drawnDeath = this.scene.anims.exists(deathAnim);
       if (!view.deathStarted) {
         view.deathStarted = true;
         sprite.anims.stop();
-        sprite.setScale(1).setAlpha(1).setAngle(0).setFrame(BOMBER_FRAMES.dazed).setFlipX(false);
+        sprite.setScale(1).setAlpha(1).setAngle(0).setFrame(BOMBER_FRAMES.dazed).setFlipX(false).clearTint();
+        this.puff(p.x, p.y);
+        if (drawnDeath) {
+          sprite.play(deathAnim);
+          return;
+        }
         const tl = this.scene.tweens.chain({
           targets: sprite,
           tweens: [
@@ -392,14 +402,12 @@ export class ArenaView {
           ],
         });
         tl.play();
-        this.puff(p.x, p.y);
       }
-      sprite.setTint(Math.floor(timeMs / 70) % 2 ? 0xffffff : 0xff6060);
+      if (!drawnDeath) sprite.setTint(Math.floor(timeMs / 70) % 2 ? 0xffffff : 0xff6060);
       return;
     }
 
     sprite.setScale(1).setAngle(0);
-    const look = p.facing === 'left' || p.facing === 'right' ? 'side' : p.facing;
     if (p.mount) {
       this.syncMount(p, view, look, lift, timeMs);
     } else if (p.moving) {
@@ -434,8 +442,8 @@ export class ArenaView {
     const key = `mount-${p.mount}`;
     const acting = timeMs < view.actUntil || p.motion !== null;
     const bob = p.moving && Math.floor(timeMs / 100) % 2 ? 1 : 0;
-    const back = look === 'side' ? (p.facing === 'left' ? 3 : -3) : 0;
-    mount.setVisible(true).setPosition(sprite.x, sprite.y + SEAT).setFlipX(p.facing === 'left');
+    const back = look === 'side' ? (p.facing === 'left' ? artSet.riderBack : -artSet.riderBack) : 0;
+    mount.setVisible(true).setPosition(sprite.x, sprite.y + artSet.seat[look]).setFlipX(p.facing === 'left');
     mount.setDepth(sprite.depth + (look === 'down' ? 0.01 : -0.01));
     if (acting) {
       mount.anims.stop();

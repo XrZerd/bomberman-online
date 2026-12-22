@@ -3,8 +3,8 @@
 > **Status:** 9 capturas do SB2 foram analisadas (seção “Análise das capturas do SB2”, abaixo). SB3, SB4 e SB5 ainda não têm imagens; as informações sobre esses jogos vêm só de descrições em texto.
 
 ## Regras
-- Usar apenas como referência de estilo; todos os assets do jogo são originais.
-- O projeto é fanmade, pessoal e não comercial (ver `CLAUDE.md`). Até aqui, todos os sprites do jogo são desenhos próprios, feitos em código.
+- As capturas são só referência de estilo; as folhas de sprites têm uso local (ver “Folhas de sprites recebidas”).
+- O projeto é fanmade, pessoal e não comercial (ver `CLAUDE.md`). No build publicado, todos os sprites são desenhos próprios, feitos em código.
 
 ## Super Bomberman 2 (SNES, 1994) — referência principal
 Fontes: [Wikipedia](https://en.wikipedia.org/wiki/Super_Bomberman_2), [TCRF](https://tcrf.net/Super_Bomberman_2), [Giant Bomb](https://www.giantbomb.com/games/3030-12414/), [Game Developer — retrospectiva](https://www.gamedeveloper.com/design/videogame-classics-super-bomberman-2-snes-)
@@ -84,11 +84,19 @@ Fontes: [Giant Bomb](https://www.giantbomb.com/games/3030-7190/), [Hardcore Gami
 Seis bombers próprios (`src/client/art/characters.ts`, quadros de 24x32), cada um com enfeite, cores e olhos distintos:
 pavio aceso (branco), faixa ninja (preto), chifres (vermelho), barbatana (azul), broto (verde) e antenas em raio (amarelo).
 
-## Folhas de sprites recebidas (somente estudo)
-`super-bomberman-2/sprites.png` e `sprites_recolorivel.png` trazem o personagem e as poses do jogo original, reorganizados
-em grade; também não entram no jogo nem no repositório.
-`super-bomberman-2/{bomberman-sprite-sheet,bombs,items}.png` e `super-bomberman-3/louies.png` são **extraídas de ROM**
-(os créditos nas imagens dizem "ripped by"). Não são usadas no jogo nem versionadas. Serviram para levantar quais animações existem:
+## Folhas de sprites recebidas (uso só local)
+As folhas abaixo vêm dos jogos originais. O jogo as usa **apenas no servidor de desenvolvimento** (`npm run dev`): são lidas de
+`references/` por `src/client/art/local/`, ficam fora do Git (`.gitignore`) e não entram no build publicado, que usa a arte própria.
+Se uma folha faltar, só aquela parte volta para a arte própria (com aviso no console).
+
+| Folha | Uso no jogo local |
+|---|---|
+| `super-bomberman-2/sprites_recolorivel.png` + `sprites.json` | seis personagens recoloridos, rostos do HUD e animação de morte |
+| `super-bomberman-2/bombs.png` | bomba comum, remota (antena), perfurante (espinhos) e chamas (só a primeira paleta) |
+| `super-bomberman-2/items.png` | todos os itens, menos o ovo, que não existe na folha |
+| `super-bomberman-3/louies.png` | cinco montarias: verde corre, azul chuta, marrom solta linha de bombas, rosa pula, amarelo empurra |
+
+Animações identificadas em cada folha e equivalentes na arte própria:
 
 | Folha | Animações identificadas | No jogo (desenho próprio) |
 |---|---|---|

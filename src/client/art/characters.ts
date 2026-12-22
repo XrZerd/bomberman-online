@@ -237,6 +237,9 @@ export const BOMBER_FRAMES = {
   blink: { down: 19, side: 20 },
 };
 
+/** Quantidade de quadros acima. Folhas maiores trazem em seguida a animação de morte. */
+export const BOMBER_FRAME_COUNT = 21;
+
 /** Distância do centro da bola (quadros `roll`) até a base do quadro. */
 export const ROLL_CENTER = 9;
 
@@ -282,14 +285,16 @@ export function headIcon(pal: BomberPalette, dead = false): Px {
   const src = drawBomber(pal, 'down', 0, dead ? 'dazed' : 'normal');
   const p = new Px(20, 18);
   for (let y = 0; y < 18; y++) for (let x = 0; x < 20; x++) p.set(x, y, src.get(x + 2, y + 3));
-  if (dead) {
-    p.map((c) => {
-      const g = ((c >> 16) & 255) * 0.3 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11;
-      const v = Math.round(g * 0.7);
-      return (v << 16) | (v << 8) | Math.min(255, v + 10);
-    });
-  }
-  return p;
+  return dead ? grayscale(p) : p;
+}
+
+/** Tons de cinza escurecidos, para o ícone de quem já saiu do round. */
+export function grayscale(p: Px): Px {
+  return p.map((c) => {
+    const g = ((c >> 16) & 255) * 0.3 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11;
+    const v = Math.round(g * 0.7);
+    return (v << 16) | (v << 8) | Math.min(255, v + 10);
+  });
 }
 
 export function shadowPx(): Px {
