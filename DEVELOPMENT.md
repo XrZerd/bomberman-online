@@ -9,7 +9,7 @@
   - bombas com pavio, limite por jogador, passagem pela própria bomba recém-colocada;
   - explosões em cruz interrompidas por paredes, quebra do primeiro bloco, reação em cadeia;
   - itens escondidos em quantidade fixa por arena: Bomb Up, Fire Up, Fogo Máximo, Speed Up, Chute,
-    Luva, Controle Remoto, Line Bomb, Bomba Perfurante, Colete (imunidade temporária) e Caveira
+    Luva, Controle Remoto, Ovo, Bomba Perfurante, Colete (imunidade temporária) e Caveira
     (doenças: lento, veloz, controles invertidos, bombas automáticas, sem bombas, pavio curto);
   - chamas destroem itens expostos;
   - blocos de pressão em espiral no final do tempo; empate quando o tempo acaba;
@@ -60,8 +60,8 @@ Sete arenas, com o piso especial em `GameState.floor` (fixo no round, enviado s�
 lógica em `src/shared/floor.ts`:
 1. **Praça Clássica** — arena tradicional.
 2. **Lago Congelado** — seis buracos: quem entra sai num outro buraco sorteado
-   (não volta na hora: só reativa depois de sair do buraco de chegada).
-3. **Canal** — túneis nas bordas levam ao lado oposto; jogadores não se atravessam.
+   (não volta na hora: só reativa depois de sair do buraco de chegada), rolando por um túnel visível.
+3. **Canal** — túneis nas bordas levam ao lado oposto.
 4. **Trincheira** — anel de pavio: o fogo que toca um trecho corre pelo anel inteiro
    (0,05 s por célula), queimando quem estiver nele; esfria por 2,5 s.
 5. **Jardim Florido** — canteiros abertos.
@@ -80,17 +80,28 @@ Falta:
 - Suavizar correções visuais quando a predição diverge (ex.: bomba de outro jogador surgindo na frente).
 - Lista de salas públicas; servir o cliente e o servidor no mesmo processo para deploy.
 
+## Etapa 3 — Montarias e polimento (concluída)
+
+- Cinco montarias com habilidades distintas, ovos, perda da montaria com proteção; regras em `docs/MECHANICS.md`.
+- Buracos do Lago Congelado com entrada, trajeto e saída animados (`src/shared/motion.ts`).
+- Personagens não colidem entre si; bomba chutada destrói itens; power-ups se espalham na morte.
+- Bots com controle remoto não travam mais. Causas: a própria bomba remota era tratada como prestes a explodir para
+  sempre; bomba remota de dono morto (ou que trocou de item) nunca explodia; bombas remotas alheias bloqueavam a rota.
+- Trilha: uma composição original por fase, mais título, menu e resultado (`src/client/audio/songs.ts`; motor em
+  `music.ts`). Volumes nivelados por medição RMS. Para dar música a uma fase nova, crie uma entrada com o id dela.
+- Canvas: centralização feita só pelo Phaser, e nova medição a cada mudança do contêiner (`main.ts`).
+- Menus: cursor em coluna reservada. Código da sala em fonte monoespaçada própria (0 cortado, 1 e I com serifa).
+
 ## Próximas etapas
 
-2. **Etapa 3 — Montarias:** referências de SB3 recebidas (canguru verde e amarelo). Falta
-   pesquisar SB4/SB5 e implementar ovos, montar/desmontar e habilidades distintas.
 3. **Etapa 4 — Polimento:** gelo escorregadio, mais arenas,
    transmissão de doenças por contato, mais animações, gamepad.
 
 ## Problemas conhecidos
 
 - Bots ainda podem se prender entre a própria bomba e uma bomba inimiga em corredores estreitos.
-- Itens chutados param antes de itens no chão (simplificação).
+- Os bots usam pouco algumas montarias (investida e empurrão).
+- Habilidades de montaria testadas no online por testes de sala, não em partida entre computadores diferentes.
 - Não há suporte a gamepad nem a dois jogadores no mesmo teclado.
 - Em abas em segundo plano o navegador reduz a taxa de quadros; o jogo limita o passo
   acumulado a 0,1 s para não "saltar".

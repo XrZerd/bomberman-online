@@ -39,7 +39,7 @@ Obs.: as capturas estão esticadas (cerca de 800×603 a partir de 256×224), ent
 **Seleção de arena (`stage-selection-1.png`, `-2.png`)**
 - Mesmo painel verde, com a miniatura do mapa à esquerda e “STAGE”, o número e setas ◀ ▶ à direita.
 - Stage 1: clássico, com pilares cinza e tijolos.
-- Stage 2: tema de gelo/azul, com buracos escuros (provavelmente teletransporte ou armadilha; não confirmado), blocos marrons e bolas de neve.
+- Stage 2: tema de gelo/azul, com buracos escuros (teletransporte com saída sorteada e trajeto visível: [Slippery Tunnel](https://bomberman.fandom.com/wiki/Slippery_Tunnel), [Warp](https://bomberman.fandom.com/wiki/Warp)), blocos marrons e bolas de neve.
 
 **Arena (`stage-1.png`, `power-ups.png`)**
 - A arena cobre a tela inteira, abaixo do HUD.
@@ -72,14 +72,25 @@ troncos + samambaias + cogumelos), sem copiar mapas.
 ## Super Bomberman 3 (SNES, 1995) — complementar
 Fontes: [Giant Bomb](https://www.giantbomb.com/games/3030-7190/), [Hardcore Gaming 101](https://www.hardcoregaming101.net/super-bomberman-3/), [StrategyWiki](https://strategywiki.org/wiki/Super_Bomberman_3/Controls), [TCRF](https://tcrf.net/Super_Bomberman_3)
 - Introduz montarias tipo canguru vindas de ovos; ao ser atingido, perde-se a montaria (com breve invencibilidade) em vez de morrer.
-- Cada cor tem uma habilidade (soco em bombas, empurrar blocos, investida, bombas em linha, salto). **Fontes divergem** sobre qual cor faz o quê.
+- Cores e habilidades: verde corre até bater; azul chuta a bomba em arco; marrom solta bombas em linha; rosa pula um bloco; amarela empurra um bloco. Fontes: Bomberman Wiki ([SB3](https://bomberman.fandom.com/wiki/Super_Bomberman_3), [Louies](https://bomberman.fandom.com/wiki/Louies)), lidas por resumos de busca, pois as páginas bloqueiam acesso automático.
 - Primeiro da série com 5 jogadores.
 - Capturas recebidas: `montaria-amarela(-frente).png` e `montaria-verde(-frente).png`. O personagem monta nas costas de um canguru com pés grandes, rabo e orelhas longas. A cor diferencia o animal e a habilidade.
 
 ## Super Bomberman 4 e 5 — complementares
-- **Ainda não pesquisados com fontes confiáveis.** Pendente: animais disponíveis e habilidades.
+- SB4 não tem Louies: os inimigos deixam ovos e servem de montaria ([HG101](https://www.hardcoregaming101.net/super-bomberman-4/)).
+- SB5 traz os Louies de volta com cores trocadas e habilidades quase iguais ([HG101](https://www.hardcoregaming101.net/super-bomberman-5/)).
+
+## Folhas de sprites recebidas (somente estudo)
+`super-bomberman-2/{bomberman-sprite-sheet,bombs,items}.png` e `super-bomberman-3/louies.png` são **extraídas de ROM**
+(os créditos nas imagens dizem "ripped by"). Não são usadas no jogo nem versionadas. Serviram para levantar quais animações existem:
+
+| Folha | Animações identificadas | No jogo (desenho próprio) |
+|---|---|---|
+| Bomberman | andar em 4 direções, carregar/arremessar, girar, rolar encolhido, morte, vitória | andar, atordoado, vitória, sentado (3), rolar (4) |
+| Bombas | bomba pulsando, chama em centro/braço/ponta | já existiam |
+| Itens | ícone em 2 quadros | ícones próprios, mais o ovo |
+| Louies | andar frente/costas/lado, pose de habilidade, montado | 5 animais: andar (9) e habilidade (3) |
 
 ## O que ainda falta fornecer (em `references/visual/`)
 - SB2: arenas 3–10 e as ocultas, explosões (centro, braços, pontas), animação de morte, tela de resultado/vitória, ícones de todos os itens, TAG MATCH.
-- SB3: montarias (cada cor) e efeitos das habilidades.
-- SB4/SB5: animais, montarias e itens exclusivos.
+- Gravações de SB3 mostrando os efeitos das habilidades.

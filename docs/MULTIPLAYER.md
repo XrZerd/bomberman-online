@@ -26,6 +26,10 @@
 ## Sincronização
 Jogadores (posição, direção, atributos, montaria, vivo/morto), bombas, explosões, blocos, itens, montarias, relógio e placar — tudo calculado no servidor.
 
+Também viajam no snapshot: `motion` (túnel, pulo, investida), `pushed` (blocos em movimento) e os itens espalhados.
+A habilidade da montaria é o campo `mount` do input. A predição avança `motion`; a entrada num buraco espera o
+servidor, que sorteia a saída.
+
 ## Desconexões
 - Desconexão no lobby: remove o jogador; host migra se necessário.
 - Durante a partida: janela de reconexão (ex.: 15 s) com o personagem parado; expirado, é eliminado do round (ou substituído por bot, configurável).

@@ -68,13 +68,14 @@ Outros comandos:
 | Mover | Setas ou W A S D |
 | Bomba | Espaço, Z ou J |
 | Ação (luva / detonador) | X, K ou Shift |
+| Habilidade da montaria | C ou L |
 | Pausa | Esc ou P |
 | Menus | Setas, Enter confirma, Esc volta (o mouse também funciona) |
 
 As teclas principais podem ser redefinidas em **Opções → Controles** e ficam salvas no navegador.
 
 Dicas:
-- **Line Bomb:** com o item, pressione Bomba de novo estando sobre a sua bomba para soltar todas em linha.
+- **Montaria:** pegue um ovo e pressione C. Cada animal tem uma habilidade; ao ser atingido, você perde só ele.
 - **Luva:** fique sobre uma bomba e pressione Ação para arremessá-la por cima dos blocos.
 - **Controle remoto:** pressione Ação para detonar a bomba mais antiga.
 - **Chute:** com o item, ande contra uma bomba para chutá-la.
