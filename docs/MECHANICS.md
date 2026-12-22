@@ -67,6 +67,7 @@ Tecla **Montaria** (C ou L).
 ## Buracos do Lago Congelado
 - A saída é **sorteada** entre os outros buracos, como no Stage 2 de SB2 (os pares fixos são da fase 6 daquele jogo).
 - O trajeto é visível: mergulho (0,3 s), rolagem a 9 células/s por um túnel em L e salto para fora.
+  O túnel é translúcido e fica logo acima do piso, atrás de blocos, itens, bombas e personagens.
 - No túnel, o personagem não recebe comandos nem dano (decisão nossa; as fontes não confirmam a imunidade).
 - Se a saída tiver virado parede de pressão, sai por outro buraco.
 

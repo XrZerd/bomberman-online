@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BELT_DIR, Bomb, DEFAULT_RULES, DIR_VEC, Floor, tunnelPose, GameEvent, GameRules, GameState, getStage, MountKind, Player, StageTheme, Tile } from '../../shared';
-import { BOMBER_FRAMES } from '../art/characters';
+import { BOMBER_FRAMES, ROLL_CENTER } from '../art/characters';
 import { MOUNT_FRAMES, MOUNT_NAMES } from '../art/mounts';
 import { flameFrameIndex, FLAME_FRAMES } from '../art';
 import { pixelText, setPixelText } from '../art/font';
@@ -9,7 +9,7 @@ export const CELL = 16;
 export const ARENA_X = 8;
 export const ARENA_Y = 24;
 
-const DEPTH = { floor: 0, floorFx: 0.5, wall: 1, shadow: 2, item: 3, bomb: 4, flame: 5, actor: 10, tunnel: 60, fx: 400 };
+const DEPTH = { floor: 0, tunnel: 0.3, floorFx: 0.5, wall: 1, shadow: 2, item: 3, bomb: 4, flame: 5, actor: 10, fx: 400 };
 
 const DISEASE_NAMES: Record<string, string> = {
   slow: 'LENTO', fast: 'VELOZ', reverse: 'INVERTIDO', diarrhea: 'BOMBAS!', constipation: 'SEM BOMBA', shortFuse: 'PAVIO CURTO',
@@ -407,7 +407,9 @@ export class ArenaView {
       if (sprite.anims.currentAnim?.key !== key || !sprite.anims.isPlaying) sprite.play(key);
     } else {
       sprite.anims.stop();
-      sprite.setFrame(BOMBER_FRAMES[look][0]);
+      // Pisca os olhos de tempos em tempos, cada personagem no seu ritmo.
+      const blinking = look !== 'up' && (timeMs + p.id * 830) % 2900 < 130;
+      sprite.setFrame(blinking ? BOMBER_FRAMES.blink[look] : BOMBER_FRAMES[look][0]);
     }
     sprite.setFlipX(flip);
     // Recém-derrubado da montaria: pisca enquanto está protegido.
@@ -449,7 +451,10 @@ export class ArenaView {
     sprite.setFrame(BOMBER_FRAMES.sit[look]).setPosition(sprite.x + back, sprite.y - (lift > 0 ? 0 : bob));
   }
 
-  /** Viagem sob o gelo: mergulha no buraco, rola por um túnel visível e salta pela outra abertura. */
+  /**
+   * Viagem sob o gelo: mergulha no buraco, rola por um túnel e salta pela outra abertura.
+   * O túnel é translúcido e fica logo acima do piso, atrás de blocos, itens, bombas e personagens.
+   */
   private syncTunnel(p: Player, view: ActorView, timeMs: number): void {
     if (p.motion?.kind !== 'tunnel') return;
     const m = p.motion;
@@ -461,7 +466,7 @@ export class ArenaView {
     const g = this.tunnels;
     // O tubo aparece ao entrar e some ao sair.
     const alpha = pose.phase === 'enter' ? pose.u : pose.phase === 'exit' ? 1 - pose.u : 1;
-    for (const [w, color, o] of [[13, 0xe8fbff, 0.75], [11, 0x2a5c94, 0.85], [7, 0x17386a, 0.85]] as const) {
+    for (const [w, color, o] of [[13, 0x2a5c94, 0.22], [9, 0x17386a, 0.26]] as const) {
       g.fillStyle(color, o * alpha);
       const x0 = Math.min(a.x, b.x) - w / 2;
       g.fillRect(x0, a.y - w / 2, Math.abs(b.x - a.x) + w, w);
@@ -474,12 +479,11 @@ export class ArenaView {
     const roll = BOMBER_FRAMES.roll[Math.floor(timeMs / 55) % 4];
     shadow.setVisible(false);
     sprite.anims.stop();
-    sprite.clearTint().setVisible(true).setFrame(roll).setFlipX(m.to.x < m.from.x).setDepth(DEPTH.tunnel + 1);
+    sprite.clearTint().setVisible(true).setFrame(roll).setFlipX(m.to.x < m.from.x).setDepth(pose.phase === 'ride' ? DEPTH.tunnel + 0.1 : DEPTH.actor + pose.y);
     // Entrada: gira e encolhe para dentro. Saída: cresce num salto para fora.
     const size = pose.phase === 'enter' ? 1 - 0.4 * pose.u : pose.phase === 'exit' ? 0.6 + 0.4 * pose.u : 0.6;
     const jump = pose.phase === 'enter' ? Math.sin(Math.PI * Math.min(1, pose.u * 1.2)) * 6 : pose.phase === 'exit' ? Math.sin(Math.PI * pose.u) * 14 : 0;
-    // O centro da bola fica em y=15 de 24 no quadro: compensa a origem nos pés.
-    sprite.setScale(size).setAlpha(1).setPosition(pos.x, pos.y + 9 * size - jump);
+    sprite.setScale(size).setAlpha(pose.phase === 'ride' ? 0.75 : 1).setPosition(pos.x, pos.y + ROLL_CENTER * size - jump);
   }
 
   /** Pose de vitória para o vencedor do round. */

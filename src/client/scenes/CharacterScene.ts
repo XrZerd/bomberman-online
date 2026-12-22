@@ -65,7 +65,7 @@ export class CharacterScene extends Phaser.Scene {
       s.setAlpha(k === i ? 1 : 0.7);
     });
     const s = this.sprites[i];
-    this.frame.clear().lineStyle(1, 0xf8d848, 1).strokeRect(s.x - 13, 64, 26, 36);
+    this.frame.clear().lineStyle(1, 0xf8d848, 1).strokeRect(s.x - 14, 57, 28, 43);
     setPixelText(this.nameText, BOMBERS[i].name);
   }
 
