@@ -55,6 +55,8 @@ export function glyph(ch: string): boolean[][] {
 
 export interface FontStyle {
   key: string;
+  /** Fonte monoespaçada limpa, para códigos (0 cortado, I e 1 com serifas distintas). */
+  code?: boolean;
   big: boolean;
   colors: number[];
 }
@@ -65,6 +67,7 @@ export const FONT_STYLES: FontStyle[] = [
   { key: 'small-gray', big: false, colors: [0x9090a0] },
   { key: 'small-red', big: false, colors: [0xff6050] },
   { key: 'small-dark', big: false, colors: [0x203040] },
+  { key: 'code', big: false, code: true, colors: [0xffffff] },
   { key: 'big-orange', big: true, colors: [0xfff070, 0xf8b030, 0xf07818, 0xd84810] },
   { key: 'big-blue', big: true, colors: [0xc8f4ff, 0x58c8f8, 0x2878e8, 0x1848b0] },
   { key: 'big-red', big: true, colors: [0xffb0a0, 0xf85840, 0xd82818, 0xa01010] },
@@ -80,7 +83,22 @@ function gradient(colors: number[], t: number): number {
   return mix(colors[i], colors[i + 1], pos - i);
 }
 
+/** Formas próprias da fonte de código, para caracteres que se confundem. */
+const CODE_SHAPES: Record<string, string> = {
+  '0': '.###.#...##..###.#.###..##...#.###.', O: '.###.#...##...##...##...##...#.###.',
+  '1': '..#...##..#.#....#....#....#..#####', I: '#####..#....#....#....#....#..#####',
+  '-': '...............#####...............',
+};
+
+function renderCodeGlyph(ch: string, color: number): Px {
+  const src = CODE_SHAPES[ch] ?? G[ch] ?? G[' '];
+  const p = new Px(7, 9);
+  for (let i = 0; i < 35; i++) if (src[i] === '#') p.set(1 + (i % 5), 1 + Math.floor(i / 5), color);
+  return p.outline(OUTLINE, true);
+}
+
 function renderGlyph(ch: string, style: FontStyle): Px {
+  if (style.code) return renderCodeGlyph(ch, style.colors[0]);
   const g = glyph(ch);
   if (!style.big) {
     const p = new Px(7, 11);

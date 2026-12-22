@@ -88,7 +88,7 @@ export class OnlineScene extends Phaser.Scene {
   private async join(): Promise<void> {
     if (this.busy) return;
     this.menu.enabled = false;
-    const code = await promptText(this, { title: 'CÓDIGO DA SALA', maxLength: ROOM_CODE_LENGTH, allowed: ROOM_CODE_CHARS });
+    const code = await promptText(this, { title: 'CÓDIGO DA SALA', maxLength: ROOM_CODE_LENGTH, allowed: ROOM_CODE_CHARS, code: true });
     this.menu.enabled = true;
     if (code === null) return;
     if (code.length !== ROOM_CODE_LENGTH) {

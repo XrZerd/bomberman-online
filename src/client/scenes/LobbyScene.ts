@@ -46,7 +46,9 @@ export class LobbyScene extends Phaser.Scene {
     }
 
     this.add.image(0, 0, 'concrete').setOrigin(0);
-    pixelText(this, 8, 12, `SALA ${lobby.code}`, 'big-orange').setOrigin(0, 0.5).setScale(1);
+    pixelText(this, 8, 12, 'SALA', 'big-orange').setOrigin(0, 0.5);
+    this.add.rectangle(43, 1, 62, 20, 0x101828).setOrigin(0).setStrokeStyle(1, 0xe8e8ec);
+    pixelText(this, 46, 13, lobby.code, 'code', 2).setOrigin(0, 0.5);
     const where = net.mode === 'host' ? 'NO SEU PC' : net.mode === 'peer' ? 'PC DO ANFITRIÃO' : 'SERVIDOR';
     pixelText(this, 250, 12, where, net.mode === 'host' ? 'small-yellow' : 'small').setOrigin(1, 0.5);
     this.add.image(8, 22, boardTexture(this, 240, MAX_ROOM_PLAYERS * ROW_H + 8)).setOrigin(0);
