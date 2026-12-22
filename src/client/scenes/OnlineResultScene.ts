@@ -22,7 +22,7 @@ export class OnlineResultScene extends Phaser.Scene {
       return;
     }
     if (!this.textures.exists('trophy')) addImage(this.textures, 'trophy', trophyPx());
-    playMusic('menu');
+    playMusic('result');
     const champ = lobby.seats.find((s) => s.id === lobby.champion);
     const iWon = lobby.champion === net.playerId;
     playSfx(iWon ? 'win' : 'lose');

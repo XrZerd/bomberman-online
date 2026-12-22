@@ -31,7 +31,7 @@ export class ResultScene extends Phaser.Scene {
     if (!this.textures.exists('trophy')) addImage(this.textures, 'trophy', trophyPx());
     const champion = matchWinner();
     const finished = champion !== null;
-    playMusic('menu');
+    playMusic('result');
     concreteBackdrop(this, match.progress.colors[LOCAL_PLAYER_ID] ?? 0, match.progress.colors[champion ?? 2] ?? 1);
 
     const title = finished

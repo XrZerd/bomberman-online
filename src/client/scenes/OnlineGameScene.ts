@@ -4,6 +4,7 @@ import { pixelText, setPixelText } from '../art/font';
 import { SCREEN_H, SCREEN_W } from '../art/scenery';
 import { playEventSounds } from '../audio/eventSounds';
 import { playMusic, playSfx, stopMusic } from '../audio/sound';
+import { stageSong } from '../audio/songs';
 import { GameControls } from '../input/controls';
 import { net } from '../net/connection';
 import { ArenaView } from '../render/ArenaView';
@@ -74,7 +75,7 @@ export class OnlineGameScene extends Phaser.Scene {
     this.controls = new GameControls(this);
     this.input.keyboard!.addCapture('UP,DOWN,LEFT,RIGHT,SPACE');
     this.notice = pixelText(this, SCREEN_W / 2, 36, '', 'small-red').setOrigin(0.5).setDepth(2500);
-    playMusic('battle');
+    playMusic(stageSong(this.state.stageId));
 
     // O lobby do novo round pode chegar logo depois do roundStart: fora de 'playing', é contagem.
     this.phase = lobby.phase === 'playing' ? 'playing' : 'countdown';

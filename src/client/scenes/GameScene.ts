@@ -3,6 +3,7 @@ import { BotBrain, botProfile, createGame, DT, GameEvent, GameRules, GameState, 
 import { pixelText } from '../art/font';
 import { SCREEN_H, SCREEN_W } from '../art/scenery';
 import { playMusic, playSfx, stopMusic } from '../audio/sound';
+import { stageSong } from '../audio/songs';
 import { GameControls } from '../input/controls';
 import { LOCAL_PLAYER_ID, match, matchRules } from '../match';
 import { ArenaView } from '../render/ArenaView';
@@ -56,7 +57,7 @@ export class GameScene extends Phaser.Scene {
     this.pauseMenu = null;
     this.pauseLayer = [];
     this.input.keyboard!.addCapture('UP,DOWN,LEFT,RIGHT,SPACE');
-    playMusic('battle');
+    playMusic(stageSong(this.state.stageId));
     this.intro();
   }
 

@@ -18,7 +18,15 @@ export function playEventSounds(events: GameEvent[], onHurry?: () => void): void
       case 'bombKicked': once('kick'); break;
       case 'bombThrown': once('throw'); break;
       case 'pressureBlock': once('pressure'); break;
-      case 'warped': once('warp'); break;
+      case 'warpEntered': once('warp'); break;
+      case 'warped': once('warpOut'); break;
+      case 'mounted': once('mount'); break;
+      case 'mountLost': once('mountLost'); break;
+      case 'itemScattered': once('scatter'); break;
+      case 'mountUsed':
+        // Chute alto e linha já soam pelos eventos das bombas.
+        if (e.mount === 'dash' || e.mount === 'hop' || e.mount === 'push') once(e.mount);
+        break;
       case 'fuseLit': once('fuse'); break;
       case 'bombBounced': once('bounce'); break;
       case 'hurryUp':
