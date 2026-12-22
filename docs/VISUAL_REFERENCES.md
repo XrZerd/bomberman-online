@@ -4,7 +4,7 @@
 
 ## Regras
 - Usar apenas como referência de estilo; todos os assets do jogo são originais.
-- Não usar sprites, logos, músicas ou cenários extraídos de ROMs. Sites de *sprite rips* (ex.: The Spriters Resource) **não** devem ser usados como fonte de assets.
+- O projeto é fanmade, pessoal e não comercial (ver `CLAUDE.md`). Até aqui, todos os sprites do jogo são desenhos próprios, feitos em código.
 
 ## Super Bomberman 2 (SNES, 1994) — referência principal
 Fontes: [Wikipedia](https://en.wikipedia.org/wiki/Super_Bomberman_2), [TCRF](https://tcrf.net/Super_Bomberman_2), [Giant Bomb](https://www.giantbomb.com/games/3030-12414/), [Game Developer — retrospectiva](https://www.gamedeveloper.com/design/videogame-classics-super-bomberman-2-snes-)
@@ -80,7 +80,13 @@ Fontes: [Giant Bomb](https://www.giantbomb.com/games/3030-7190/), [Hardcore Gami
 - SB4 não tem Louies: os inimigos deixam ovos e servem de montaria ([HG101](https://www.hardcoregaming101.net/super-bomberman-4/)).
 - SB5 traz os Louies de volta com cores trocadas e habilidades quase iguais ([HG101](https://www.hardcoregaming101.net/super-bomberman-5/)).
 
+## Personagens do jogo
+Seis bombers próprios (`src/client/art/characters.ts`, quadros de 24x32), cada um com enfeite, cores e olhos distintos:
+pavio aceso (branco), faixa ninja (preto), chifres (vermelho), barbatana (azul), broto (verde) e antenas em raio (amarelo).
+
 ## Folhas de sprites recebidas (somente estudo)
+`super-bomberman-2/sprites.png` e `sprites_recolorivel.png` trazem o personagem e as poses do jogo original, reorganizados
+em grade; também não entram no jogo nem no repositório.
 `super-bomberman-2/{bomberman-sprite-sheet,bombs,items}.png` e `super-bomberman-3/louies.png` são **extraídas de ROM**
 (os créditos nas imagens dizem "ripped by"). Não são usadas no jogo nem versionadas. Serviram para levantar quais animações existem:
 

@@ -32,7 +32,7 @@ Não utilize uma estética genérica de jogos independentes ou uma interface de 
 
 Crie assets originais em pixel art, com atenção especial às animações, proporções, cores, cenários e efeitos visuais.
 
-Não use sprites, personagens, logotipos, músicas, cenários ou arquivos extraídos de ROMs ou de outros materiais protegidos. Utilize referências visuais acessíveis legitimamente e produza recursos próprios.
+Este é um projeto fanmade, pessoal e não comercial. As sprites disponibilizadas pelo usuário na pasta `references/` podem ser utilizadas.
 
 Evite usar pacotes genéricos de assets gratuitos como substitutos para a direção de arte específica do projeto.
 
