@@ -3,7 +3,7 @@
 > **Status:** 9 capturas do SB2 foram analisadas (seção “Análise das capturas do SB2”, abaixo). SB3, SB4 e SB5 ainda não têm imagens; as informações sobre esses jogos vêm só de descrições em texto.
 
 ## Regras
-- As capturas são só referência de estilo; as folhas de sprites têm uso local (ver “Folhas de sprites recebidas”).
+- As capturas são só referência de estilo; as folhas de sprites são usadas só em desenvolvimento (ver “Folhas de sprites recebidas”).
 - O projeto é fanmade, pessoal e não comercial (ver `CLAUDE.md`). No build publicado, todos os sprites são desenhos próprios, feitos em código.
 
 ## Super Bomberman 2 (SNES, 1994) — referência principal
@@ -84,9 +84,9 @@ Fontes: [Giant Bomb](https://www.giantbomb.com/games/3030-7190/), [Hardcore Gami
 Seis bombers próprios (`src/client/art/characters.ts`, quadros de 24x32), cada um com enfeite, cores e olhos distintos:
 pavio aceso (branco), faixa ninja (preto), chifres (vermelho), barbatana (azul), broto (verde) e antenas em raio (amarelo).
 
-## Folhas de sprites recebidas (uso só local)
+## Folhas de sprites recebidas (uso em desenvolvimento)
 As folhas abaixo vêm dos jogos originais. O jogo as usa **apenas no servidor de desenvolvimento** (`npm run dev`): são lidas de
-`references/` por `src/client/art/local/`, ficam fora do Git (`.gitignore`) e não entram no build publicado, que usa a arte própria.
+`references/` por `src/client/art/local/`, são versionadas no Git e não entram no build publicado, que usa a arte própria.
 Se uma folha faltar, só aquela parte volta para a arte própria (com aviso no console).
 
 | Folha | Uso no jogo local |

@@ -8,8 +8,8 @@ import { localBombs, localFlame, localItems } from './objects';
 import { loadSheet } from './sheet';
 
 /**
- * Sprites das folhas em `references/`, para uso só local. Este módulo é importado apenas em
- * desenvolvimento (ver BootScene): nem ele nem as imagens entram no build publicado.
+ * Sprites das folhas em `references/`, para uso em desenvolvimento. Este módulo é importado apenas no
+ * servidor de desenvolvimento (ver BootScene): nem ele nem as imagens entram no build publicado.
  */
 export interface LocalArt {
   bombers?: BomberArt[];

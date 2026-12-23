@@ -1,0 +1,582 @@
+{
+ "imagem": "sprites.png",
+ "imagem_recolorivel": "sprites_recolorivel.png",
+ "cor_recoloravel": "#00FF00",
+ "larguraQuadro": 24,
+ "alturaQuadro": 32,
+ "colunas": 15,
+ "linhas": 20,
+ "ancora": {
+  "x": 12,
+  "y": 30
+ },
+ "quadrosPorLinha": [
+  12,
+  1,
+  15,
+  12,
+  9,
+  1,
+  4,
+  10,
+  5,
+  8,
+  11,
+  4,
+  8,
+  4,
+  4,
+  8,
+  9,
+  6,
+  3,
+  4
+ ],
+ "animacoes": {
+  "andar_cima": {
+   "linha": 0,
+   "quadros": [
+    0,
+    1,
+    0,
+    2
+   ],
+   "loop": true,
+   "fps": 8
+  },
+  "andar_direita": {
+   "linha": 0,
+   "quadros": [
+    3,
+    4,
+    3,
+    5
+   ],
+   "loop": true,
+   "fps": 8
+  },
+  "andar_baixo": {
+   "linha": 0,
+   "quadros": [
+    6,
+    7,
+    6,
+    8
+   ],
+   "loop": true,
+   "fps": 8
+  },
+  "andar_esquerda": {
+   "linha": 0,
+   "quadros": [
+    9,
+    10,
+    9,
+    11
+   ],
+   "loop": true,
+   "fps": 8
+  },
+  "extra_cima": {
+   "linha": 1,
+   "quadros": [
+    0
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "levantar_cima": {
+   "linha": 2,
+   "quadros": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "levantar_direita": {
+   "linha": 2,
+   "quadros": [
+    4,
+    5,
+    6,
+    7
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "levantar_baixo": {
+   "linha": 2,
+   "quadros": [
+    8,
+    9,
+    10
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "levantar_esquerda": {
+   "linha": 2,
+   "quadros": [
+    11,
+    12,
+    13,
+    14
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "carregar_cima": {
+   "linha": 3,
+   "quadros": [
+    0,
+    1,
+    0,
+    2
+   ],
+   "loop": true,
+   "fps": 8
+  },
+  "carregar_direita": {
+   "linha": 3,
+   "quadros": [
+    3,
+    4,
+    3,
+    5
+   ],
+   "loop": true,
+   "fps": 8
+  },
+  "carregar_baixo": {
+   "linha": 3,
+   "quadros": [
+    6,
+    7,
+    6,
+    8
+   ],
+   "loop": true,
+   "fps": 8
+  },
+  "carregar_esquerda": {
+   "linha": 3,
+   "quadros": [
+    9,
+    10,
+    9,
+    11
+   ],
+   "loop": true,
+   "fps": 8
+  },
+  "tonto": {
+   "linha": 4,
+   "quadros": [
+    0,
+    1,
+    2
+   ],
+   "loop": true,
+   "fps": 8
+  },
+  "cair_sentado": {
+   "linha": 4,
+   "quadros": [
+    3,
+    4
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "chorar": {
+   "linha": 4,
+   "quadros": [
+    5,
+    6,
+    7,
+    8
+   ],
+   "loop": true,
+   "fps": 8
+  },
+  "sentado": {
+   "linha": 5,
+   "quadros": [
+    0
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "arremessado_cima": {
+   "linha": 6,
+   "quadros": [
+    0
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "arremessado_direita": {
+   "linha": 6,
+   "quadros": [
+    1
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "arremessado_baixo": {
+   "linha": 6,
+   "quadros": [
+    2
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "arremessado_esquerda": {
+   "linha": 6,
+   "quadros": [
+    3
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "giro_a": {
+   "linha": 7,
+   "quadros": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "afundar": {
+   "linha": 8,
+   "quadros": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "quicar_baixo": {
+   "linha": 9,
+   "quadros": [
+    0,
+    1
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "quicar_direita": {
+   "linha": 9,
+   "quadros": [
+    2,
+    3
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "quicar_cima": {
+   "linha": 9,
+   "quadros": [
+    4,
+    5
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "quicar_esquerda": {
+   "linha": 9,
+   "quadros": [
+    6,
+    7
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "giro_b": {
+   "linha": 10,
+   "quadros": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "pulo_cima": {
+   "linha": 11,
+   "quadros": [
+    0
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "pulo_direita": {
+   "linha": 11,
+   "quadros": [
+    1
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "pulo_baixo": {
+   "linha": 11,
+   "quadros": [
+    2
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "pulo_esquerda": {
+   "linha": 11,
+   "quadros": [
+    3
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "no_ar_baixo": {
+   "linha": 12,
+   "quadros": [
+    0,
+    1
+   ],
+   "loop": true,
+   "fps": 8
+  },
+  "no_ar_cima": {
+   "linha": 12,
+   "quadros": [
+    2,
+    3
+   ],
+   "loop": true,
+   "fps": 8
+  },
+  "no_ar_direita": {
+   "linha": 12,
+   "quadros": [
+    4,
+    5
+   ],
+   "loop": true,
+   "fps": 8
+  },
+  "no_ar_esquerda": {
+   "linha": 12,
+   "quadros": [
+    6,
+    7
+   ],
+   "loop": true,
+   "fps": 8
+  },
+  "acao_a_cima": {
+   "linha": 13,
+   "quadros": [
+    0
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "acao_a_direita": {
+   "linha": 13,
+   "quadros": [
+    1
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "acao_a_baixo": {
+   "linha": 13,
+   "quadros": [
+    2
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "acao_a_esquerda": {
+   "linha": 13,
+   "quadros": [
+    3
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "acao_b_cima": {
+   "linha": 14,
+   "quadros": [
+    0
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "acao_b_direita": {
+   "linha": 14,
+   "quadros": [
+    1
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "acao_b_baixo": {
+   "linha": 14,
+   "quadros": [
+    2
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "acao_b_esquerda": {
+   "linha": 14,
+   "quadros": [
+    3
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "choque_cima": {
+   "linha": 15,
+   "quadros": [
+    0,
+    1
+   ],
+   "loop": true,
+   "fps": 8
+  },
+  "choque_direita": {
+   "linha": 15,
+   "quadros": [
+    2,
+    3
+   ],
+   "loop": true,
+   "fps": 8
+  },
+  "choque_baixo": {
+   "linha": 15,
+   "quadros": [
+    4,
+    5
+   ],
+   "loop": true,
+   "fps": 8
+  },
+  "choque_esquerda": {
+   "linha": 15,
+   "quadros": [
+    6,
+    7
+   ],
+   "loop": true,
+   "fps": 8
+  },
+  "morte": {
+   "linha": 16,
+   "quadros": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "encolher": {
+   "linha": 17,
+   "quadros": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "brilho": {
+   "linha": 17,
+   "quadros": [
+    4,
+    5
+   ],
+   "loop": true,
+   "fps": 8
+  },
+  "vitoria": {
+   "linha": 18,
+   "quadros": [
+    0,
+    1
+   ],
+   "loop": true,
+   "fps": 8
+  },
+  "vitoria_parado": {
+   "linha": 18,
+   "quadros": [
+    2
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "cabeca_direita": {
+   "linha": 19,
+   "quadros": [
+    0
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "cabeca_esquerda": {
+   "linha": 19,
+   "quadros": [
+    1
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "cabeca_baixo": {
+   "linha": 19,
+   "quadros": [
+    2
+   ],
+   "loop": false,
+   "fps": 8
+  },
+  "cabeca_cima": {
+   "linha": 19,
+   "quadros": [
+    3
+   ],
+   "loop": false,
+   "fps": 8
+  }
+ }
+}
